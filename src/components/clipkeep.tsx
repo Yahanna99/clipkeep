@@ -126,7 +126,7 @@ function errorText(error: unknown): string {
 }
 
 function retryable(message: string): boolean {
-  return !/isn’t TikTok|full https|too long|Paste a|private|cut off|won’t save|doesn’t save|doesn’t have|rate-limiting/i.test(
+  return !/isn’t TikTok|full https|too long|Paste a|private|cut off|won’t save|doesn’t save|doesn’t have|rate-limiting|age-restricted/i.test(
     message,
   );
 }

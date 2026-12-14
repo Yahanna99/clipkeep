@@ -93,6 +93,11 @@ function unescapeShortTarget(value: string): string {
  * Destination buried in the HTML page X now returns for a short link when the
  * request looks like a browser (no Location header, just a refresh / replace).
  */
+/** Logged-out X replaces the post with this instead of the video. */
+export function xAgeRestricted(html: string): boolean {
+  return /BlurredMediaTombstone|Age-restricted adult content/i.test(html);
+}
+
 export function xShortTarget(html: string): string | null {
   const patterns = [
     /http-equiv=["']refresh["'][^>]*\bURL=([^"'>\s]+)/i,

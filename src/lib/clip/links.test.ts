@@ -6,6 +6,7 @@ import {
   isInstagramLink,
   mediaFocus,
   platformOf,
+  xAgeRestricted,
   xShortTarget,
 } from "./links.ts";
 
@@ -81,6 +82,18 @@ describe("mediaFocus", () => {
       index: 3,
     });
     assert.equal(mediaFocus(X_POST), null);
+  });
+});
+
+describe("xAgeRestricted", () => {
+  it("recognizes the login wall X puts on an age-restricted post", () => {
+    assert.equal(
+      xAgeRestricted(
+        '{"__typename":"TweetTombstone","tombstone":{"__typename":"BlurredMediaTombstone","text":{"text":"Age-restricted adult content. This content might not be appropriate for people under 18 years old. To view this media, you’ll need to log in to X."}}}',
+      ),
+      true,
+    );
+    assert.equal(xAgeRestricted("<html><title>Just a post</title></html>"), false);
   });
 });
 

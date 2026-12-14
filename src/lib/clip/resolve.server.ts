@@ -8,6 +8,7 @@ import {
   isXShortHost,
   mediaFocus,
   platformOf,
+  xAgeRestricted,
   xShortTarget,
 } from "./links";
 import { numberExtraVideos } from "./targets";
@@ -254,6 +255,29 @@ async function expandXShort(raw: string): Promise<string> {
   return current;
 }
 
+/**
+ * fxtwitter says "not found" both for a deleted post and for a public post X
+ * has age-restricted. The public page names the age gate, so say that instead
+ * of guessing the account is private.
+ */
+async function xMissReason(id: string): Promise<string> {
+  const generic = "X didn’t return that post. It may be private, deleted, or still processing.";
+  try {
+    const response = await fetch(`https://x.com/i/status/${id}`, {
+      headers: { "User-Agent": UA, Accept: "text/html" },
+      redirect: "follow",
+      signal: AbortSignal.timeout(12000),
+    });
+    const html = await readHead(response, 400_000);
+    if (xAgeRestricted(html)) {
+      return "This post is public, but X marks it as age-restricted. X only shows that video to a logged-in account, so Clipkeep can’t save it.";
+    }
+  } catch {
+    /* keep the generic reason */
+  }
+  return generic;
+}
+
 async function resolveX(raw: string): Promise<ClipMedia> {
   const source = await expandXShort(raw);
   const id = xStatusId(source);
@@ -265,9 +289,7 @@ async function resolveX(raw: string): Promise<ClipMedia> {
   const json = asRecord(await response.json().catch(() => null));
   const tweet = asRecord(json?.tweet);
   if (!response.ok || !tweet) {
-    throw new ClipError(
-      "X didn’t return that post. It may be private, deleted, or still processing.",
-    );
+    throw new ClipError(await xMissReason(id));
   }
   const author = asRecord(tweet.author);
   const media = asRecord(tweet.media);
