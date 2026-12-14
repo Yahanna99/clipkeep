@@ -43,10 +43,14 @@ const XHOSTS = new Set([
   "t.co",
 ]);
 
-const BARE = /^(www\.)?(tiktok\.com|vm\.tiktok\.com|vt\.tiktok\.com|x\.com|twitter\.com)\b/i;
+const BARE =
+  /^(www\.)?(tiktok\.com|vm\.tiktok\.com|vt\.tiktok\.com|x\.com|twitter\.com|pic\.x\.com|pic\.twitter\.com|t\.co)\b/i;
 
 const EMBEDDED =
-  /(?:^|[\s<(])((?:www\.)?(?:(?:vm|vt)\.)?tiktok\.com\/[^\s<>"']+|x\.com\/[^\s<>"']+|twitter\.com\/[^\s<>"']+|t\.co\/[^\s<>"']+)/gi;
+  /(?:^|[\s<(])((?:www\.)?(?:(?:vm|vt)\.)?tiktok\.com\/[^\s<>"']+|x\.com\/[^\s<>"']+|twitter\.com\/[^\s<>"']+|pic\.x\.com\/[^\s<>"']+|pic\.twitter\.com\/[^\s<>"']+|t\.co\/[^\s<>"']+)/gi;
+
+/** Hosts X uses for a short link that still has to be opened to find the post. */
+const XSHORT = new Set(["t.co", "pic.x.com", "pic.twitter.com"]);
 
 export function ensureHttp(raw: string): string {
   let value = raw.trim().replace(/[\u200B-\u200D\uFEFF]/g, "");
@@ -62,6 +66,33 @@ function hostOf(url: URL): string {
 export function isRedditHost(hostname: string): boolean {
   const host = hostname.toLowerCase();
   return REDDIT.has(host) || host.endsWith(".reddit.com") || host.endsWith(".redd.it");
+}
+
+export function isXShortHost(hostname: string): boolean {
+  return XSHORT.has(hostname.toLowerCase().replace(/^www\./, ""));
+}
+
+function unescapeShortTarget(value: string): string {
+  return value.replace(/\\\//g, "/").replace(/&amp;/gi, "&").trim();
+}
+
+/**
+ * Destination buried in the HTML page X now returns for a short link when the
+ * request looks like a browser (no Location header, just a refresh / replace).
+ */
+export function xShortTarget(html: string): string | null {
+  const patterns = [
+    /http-equiv=["']refresh["'][^>]*\bURL=([^"'>\s]+)/i,
+    /location\.replace\(\s*["']([^"']+)["']\s*\)/i,
+    /<title>\s*(https?:\/\/[^<\s]+)\s*<\/title>/i,
+  ];
+  for (const pattern of patterns) {
+    const match = html.match(pattern);
+    if (!match?.[1]) continue;
+    const target = unescapeShortTarget(match[1]);
+    if (/^https?:\/\//i.test(target)) return target;
+  }
+  return null;
 }
 
 export function platformOf(raw: string): Platform | null {
@@ -115,7 +146,7 @@ export function isConcretePost(raw: string): boolean {
     try {
       const url = new URL(ensureHttp(raw));
       if (/\/status\/\d+/.test(url.pathname)) return true;
-      return url.hostname.replace(/^www\./, "").toLowerCase() === "t.co" && url.pathname.length > 2;
+      return isXShortHost(url.hostname) && url.pathname.length > 2;
     } catch {
       return false;
     }

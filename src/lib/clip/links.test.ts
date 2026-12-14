@@ -1,6 +1,12 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { extractPostUrl, isConcretePost, isInstagramLink, platformOf } from "./links.ts";
+import {
+  extractPostUrl,
+  isConcretePost,
+  isInstagramLink,
+  platformOf,
+  xShortTarget,
+} from "./links.ts";
 
 const TIKTOK_VIDEO = "https://www.tiktok.com/@someuser/video/1234567890123456789";
 const X_POST = "https://x.com/someuser/status/1234567890123";
@@ -16,6 +22,8 @@ describe("platformOf", () => {
   it("detects X links", () => {
     assert.equal(platformOf(X_POST), "x");
     assert.equal(platformOf("https://twitter.com/someuser/status/1234567890123"), "x");
+    assert.equal(platformOf("https://pic.x.com/6HeC0h7d4u"), "x");
+    assert.equal(platformOf("https://t.co/6HeC0h7d4u"), "x");
   });
 
   it("does not treat Instagram links as a supported platform", () => {
@@ -47,6 +55,11 @@ describe("extractPostUrl", () => {
   it("extracts TikTok and X links from share text", () => {
     assert.equal(extractPostUrl(`watch this ${TIKTOK_VIDEO} now`), TIKTOK_VIDEO);
     assert.equal(extractPostUrl(`watch this ${X_POST} now`), X_POST);
+    assert.equal(
+      extractPostUrl("watch this https://pic.x.com/6HeC0h7d4u now"),
+      "https://pic.x.com/6HeC0h7d4u",
+    );
+    assert.equal(extractPostUrl("pic.x.com/6HeC0h7d4u"), "https://pic.x.com/6HeC0h7d4u");
   });
 
   it("never extracts an Instagram link", () => {
@@ -55,10 +68,41 @@ describe("extractPostUrl", () => {
   });
 });
 
+describe("xShortTarget", () => {
+  const PAGE =
+    '<head><noscript><META http-equiv="refresh" content="0;URL=https://x.com/ginamilan_/status/2051603925938119039/video/1"></noscript><title>https://x.com/ginamilan_/status/2051603925938119039/video/1</title></head><script>window.opener = null; location.replace("https:\\/\\/x.com\\/ginamilan_\\/status\\/2051603925938119039\\/video\\/1")</script>';
+
+  it("reads the refresh URL from the page X returns to browsers", () => {
+    assert.equal(xShortTarget(PAGE), "https://x.com/ginamilan_/status/2051603925938119039/video/1");
+  });
+
+  it("reads a location.replace target when there is no refresh tag", () => {
+    assert.equal(
+      xShortTarget('location.replace("https:\\/\\/x.com\\/someuser\\/status\\/1234567890123")'),
+      "https://x.com/someuser/status/1234567890123",
+    );
+  });
+
+  it("ignores a page that is not a short-link bounce", () => {
+    assert.equal(xShortTarget("<html><title>Not a link</title></html>"), null);
+    assert.equal(xShortTarget('location.replace("javascript:alert(1)")'), null);
+  });
+});
+
 describe("isConcretePost", () => {
   it("accepts TikTok videos and X posts", () => {
     assert.equal(isConcretePost(TIKTOK_VIDEO), true);
     assert.equal(isConcretePost(X_POST), true);
+    assert.equal(isConcretePost("https://x.com/someuser/status/1234567890123/video/1"), true);
+    assert.equal(isConcretePost("https://t.co/6HeC0h7d4u"), true);
+    assert.equal(isConcretePost("https://pic.x.com/6HeC0h7d4u"), true);
+    assert.equal(isConcretePost("https://pic.twitter.com/6HeC0h7d4u"), true);
+  });
+
+  it("rejects an X profile or an empty short link", () => {
+    assert.equal(isConcretePost("https://x.com/someuser"), false);
+    assert.equal(isConcretePost("https://pic.x.com/"), false);
+    assert.equal(isConcretePost("https://t.co/"), false);
   });
 
   it("rejects Instagram links", () => {
