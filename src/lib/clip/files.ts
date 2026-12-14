@@ -37,7 +37,11 @@ class UpstreamStatus extends Error {
 }
 
 export function safeFileName(name: string): string {
-  const cleaned = name.replace(/[/\\]/g, "").replace(/[^\w.\- ]+/g, "").trim().slice(0, 80);
+  const cleaned = name
+    .replace(/[/\\]/g, "")
+    .replace(/[^\w.\- ]+/g, "")
+    .trim()
+    .slice(0, 80);
   return cleaned || "clipkeep";
 }
 
@@ -112,7 +116,9 @@ async function loadFull(target: URL, accept: string): Promise<{ type: string; by
   let lastMessage = "Download failed";
   for (let attempt = 0; attempt < 3; attempt += 1) {
     if (attempt && (lastStatus === 429 || lastStatus === 0)) {
-      await new Promise((resolve) => setTimeout(resolve, lastStatus === 429 ? 800 * attempt : 400 * attempt));
+      await new Promise((resolve) =>
+        setTimeout(resolve, lastStatus === 429 ? 800 * attempt : 400 * attempt),
+      );
     }
     let upstream: Response;
     try {
@@ -164,7 +170,12 @@ async function loadFull(target: URL, accept: string): Promise<{ type: string; by
       try {
         const jpeg = await fetchAllowed(target, null, "image/jpeg");
         const jpegType = contentType(jpeg);
-        if ((jpeg.ok || jpeg.status === 206) && jpegType.startsWith("image/") && jpegType !== "image/webp" && !htmlType(jpegType)) {
+        if (
+          (jpeg.ok || jpeg.status === 206) &&
+          jpegType.startsWith("image/") &&
+          jpegType !== "image/webp" &&
+          !htmlType(jpegType)
+        ) {
           await upstream.body?.cancel().catch(() => undefined);
           upstream = jpeg;
           type = jpegType;
@@ -317,7 +328,11 @@ export async function proxyMedia(request: Request): Promise<Response> {
  * client still converts webp itself and stamps mp4 times after assembly,
  * exactly as it does for buffered responses.
  */
-async function streamUpstream(target: URL, accept: string, downloadName: string): Promise<Response> {
+async function streamUpstream(
+  target: URL,
+  accept: string,
+  downloadName: string,
+): Promise<Response> {
   const upstream = await fetchAllowed(target, null, accept);
   const type = contentType(upstream);
   const rejection = streamRejection(upstream.status, type, htmlType(type));
@@ -416,11 +431,13 @@ async function handleProxy(request: Request): Promise<Response> {
         headers.set("Content-Type", type || "application/octet-stream");
         const length = upstream.headers.get("content-length");
         if (length) headers.set("Content-Length", length);
-        headers.set("Content-Disposition", `attachment; filename="${downloadName}"`);
+        const disposition = download ? "attachment" : "inline";
+        headers.set("Content-Disposition", `${disposition}; filename="${downloadName}"`);
         headers.set("X-Content-Type-Options", "nosniff");
         return new Response(upstream.body, { status: 200, headers });
       } catch (streamError) {
-        if (streamError instanceof UpstreamStatus) return fail(streamError.status, streamError.message);
+        if (streamError instanceof UpstreamStatus)
+          return fail(streamError.status, streamError.message);
         const text = streamError instanceof Error ? streamError.message : "Download failed";
         return fail(502, text);
       }

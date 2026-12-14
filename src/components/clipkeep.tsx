@@ -14,6 +14,7 @@ import {
 import { resolveClip } from "@/lib/clip/resolve";
 import type { ClipMedia, Platform, Variant } from "@/lib/clip/types";
 import { BrandTitle } from "@/components/brand-title";
+import { fileName, uniqueFileNames } from "@/lib/clip/names";
 import { allTargetsOf, videoGroups } from "@/lib/clip/targets";
 
 const HISTORY_KEY = "clipkeep.history.v1";
@@ -63,18 +64,16 @@ function bestVariant(media: ClipMedia): Variant {
   return media.variants[0];
 }
 
-function fileName(media: ClipMedia, variant: Variant): string {
-  const who = slug(media.authorHandle || media.author, "clipkeep");
-  const what = slug(media.title, variant.kind);
-  if (variant.kind === "image") {
-    return `${who}-${what}-${String(variant.index ?? 1).padStart(2, "0")}.${variant.ext}`;
+function chosenVariant(media: ClipMedia): Variant {
+  const focus = media.focus;
+  if (focus?.kind === "image") {
+    const photos = imagesOf(media);
+    return photos.find((photo) => photo.index === focus.index) ?? photos[focus.index - 1] ?? bestVariant(media);
   }
-  // Numbered videos (a Live Photo's motion clips) need distinct names, or
-  // they'd overwrite each other inside a zip or a share.
-  if (variant.kind === "video" && variant.index != null) {
-    return `${who}-${what}-${String(variant.index).padStart(2, "0")}.${variant.ext}`;
+  if (focus?.kind === "video") {
+    return videoGroups(media)[focus.index - 1]?.[0] ?? bestVariant(media);
   }
-  return `${who}-${what}.${variant.ext}`;
+  return bestVariant(media);
 }
 
 function proxyUrl(url: string, name: string, download = false, stream = false): string {
@@ -479,12 +478,13 @@ export function Clipkeep() {
   const saveBounceTimer = useRef<number | null>(null);
   const justSavedTimer = useRef<number | null>(null);
   const requestId = useRef(0);
+  const autoFetch = useRef<number | null>(null);
   const readyUrl = useRef<string | null>(null);
   const refreshFlight = useRef<Promise<ClipMedia> | null>(null);
 
   const parsed = extractPostUrl(draft);
   const detected = parsed ? platformOf(parsed) : null;
-  const selected = media?.variants.find((variant) => variant.id === selectedId) ?? (media ? bestVariant(media) : null);
+  const selected = media?.variants.find((variant) => variant.id === selectedId) ?? (media ? chosenVariant(media) : null);
   const photos = media ? imagesOf(media) : [];
   const groups = media ? videoGroups(media) : [];
   const allTargets = useMemo(() => (media ? allTargetsOf(media) : []), [media]);
@@ -514,6 +514,7 @@ export function Clipkeep() {
       if (readyUrl.current) URL.revokeObjectURL(readyUrl.current);
       if (saveBounceTimer.current) window.clearTimeout(saveBounceTimer.current);
       if (justSavedTimer.current) window.clearTimeout(justSavedTimer.current);
+      if (autoFetch.current) window.clearTimeout(autoFetch.current);
     };
   }, []);
 
@@ -548,7 +549,14 @@ export function Clipkeep() {
     });
   }
 
+  function clearAutoFetch() {
+    if (!autoFetch.current) return;
+    window.clearTimeout(autoFetch.current);
+    autoFetch.current = null;
+  }
+
   async function fetchPost(input: string, force = false) {
+    clearAutoFetch();
     if (isInstagramLink(input)) {
       setError("Instagram links aren’t supported. Paste a TikTok or X link.");
       setStatus("error");
@@ -588,7 +596,7 @@ export function Clipkeep() {
         const next = await resolveClip({ data: { url } });
         if (id !== requestId.current) return;
         setMedia(next);
-        const best = bestVariant(next);
+        const best = chosenVariant(next);
         setSelectedId(best.id);
         setPicked(imagesOf(next).map((photo) => photo.id));
         setPreparing(true);
@@ -651,8 +659,9 @@ export function Clipkeep() {
     };
     (async () => {
       try {
-        const files = await mapStaggered(targets, 2, 400, (variant) =>
-          downloadFile(source, variant, true, publishProgress(variant.id)),
+        const names = uniqueFileNames(source, targets);
+        const files = await mapStaggered(targets, 2, 400, (variant, index) =>
+          downloadFile(source, variant, true, publishProgress(variant.id), names[index]),
         );
         if (cancelledRun) return;
         const file =
@@ -692,7 +701,9 @@ export function Clipkeep() {
     const pending = resolveClip({ data: { url: source.sourceUrl, fresh: true } })
       .then((next) => {
         setMedia(next);
-        setSelectedId((current) => (current && next.variants.some((item) => item.id === current) ? current : bestVariant(next).id));
+        setSelectedId((current) =>
+          current && next.variants.some((item) => item.id === current) ? current : chosenVariant(next).id,
+        );
         return next;
       })
       .finally(() => {
@@ -707,8 +718,8 @@ export function Clipkeep() {
     variant: Variant,
     allowRefresh: boolean,
     onProgress?: ProgressCallback,
+    name = fileName(source, variant),
   ): Promise<File> {
-    const name = fileName(source, variant);
     try {
       const response = await fetchWithRetry(proxyUrl(variant.url, name, false, true));
       const buffer = await readResponseBytes(response, onProgress);
@@ -722,7 +733,7 @@ export function Clipkeep() {
         const again = await refreshSource(source);
         const nextVariant = variantMatch(again, variant);
         try {
-          return await downloadFile(again, nextVariant, false, onProgress);
+          return await downloadFile(again, nextVariant, false, onProgress, name);
         } catch (againError) {
           if (againError instanceof DownloadError && (againError.status === 403 || againError.status === 410)) {
             throw new DownloadError(againError.status, "Couldn’t prepare that file. Tap Save to try again.");
@@ -812,8 +823,14 @@ export function Clipkeep() {
       setStatus("idle");
       setError(null);
     }
+    clearAutoFetch();
     const url = extractPostUrl(value);
-    if (url && isConcretePost(url)) void fetchPost(url);
+    if (!url || !isConcretePost(url)) return;
+    // A half-typed status id is a different post. Wait, so those fetches don't rate-limit the real one.
+    autoFetch.current = window.setTimeout(() => {
+      autoFetch.current = null;
+      void fetchPost(url);
+    }, 400);
   }
 
   return (
@@ -898,6 +915,7 @@ export function Clipkeep() {
                         className="pressable absolute right-2 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-lg text-subtle hover:text-fg"
                         onClick={() => {
                           requestId.current += 1;
+                          clearAutoFetch();
                           setDraft("");
                           if (inputRef.current) inputRef.current.value = "";
                           setMedia(null);

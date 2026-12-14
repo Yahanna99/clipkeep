@@ -6,9 +6,11 @@ import {
   isInstagramLink,
   isRedditHost,
   isXShortHost,
+  mediaFocus,
   platformOf,
   xShortTarget,
 } from "./links";
+import { numberExtraVideos } from "./targets";
 import type { ClipMedia, Variant } from "./types";
 
 const UA =
@@ -276,9 +278,10 @@ async function resolveX(raw: string): Promise<ClipMedia> {
     const item = asRecord(entry);
     if (!item) continue;
     const url = str(item.url);
-    if (!url || url.includes(".m3u8")) continue;
+    if (!url) continue;
     const type = str(item.type);
     if (type === "photo" || type === "image") {
+      if (url.includes(".m3u8")) continue;
       photoIndex += 1;
       variants.push({
         id: `photo-${str(item.id) || photoIndex}`,
@@ -320,7 +323,7 @@ async function resolveX(raw: string): Promise<ClipMedia> {
           group,
         });
       }
-    } else {
+    } else if (!url.includes(".m3u8")) {
       variants.push({
         id: `video-${group}`,
         kind: "video",
@@ -333,6 +336,7 @@ async function resolveX(raw: string): Promise<ClipMedia> {
       });
     }
   }
+  numberExtraVideos(variants);
   if (!variants.length) throw new ClipError("That X post doesn’t have a photo or video to save.");
   const text = str(tweet.text) || "X post";
   let thumbnail: string | undefined;
@@ -393,12 +397,19 @@ export async function resolveClipUrl(
         : "";
   if (!options?.fresh && cacheKey) {
     const hit = resolveCache.get(cacheKey);
-    if (hit) return hit;
+    if (hit) return withFocus(hit, extracted);
   }
   let media: ClipMedia;
   if (platform === "tiktok") media = await resolveTikTok(extracted);
   else if (platform === "x") media = await resolveX(extracted);
   else throw new ClipError("Paste a TikTok or X link.");
   if (cacheKey && !media.notice) resolveCache.set(cacheKey, media);
-  return media;
+  return withFocus(media, extracted);
+}
+
+function withFocus(media: ClipMedia, url: string): ClipMedia {
+  if (media.platform !== "x") return media;
+  const focus = mediaFocus(url);
+  if (!focus) return media;
+  return { ...media, focus };
 }

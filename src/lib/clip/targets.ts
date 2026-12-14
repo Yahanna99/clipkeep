@@ -10,8 +10,29 @@ export function videoGroups(media: ClipMedia): Variant[][] {
     else groups.set(key, [variant]);
   }
   return [...groups.values()].map((group) =>
-    [...group].sort((a, b) => (b.height || 0) - (a.height || 0) || (b.bitrate || 0) - (a.bitrate || 0)),
+    [...group].sort(
+      (a, b) => (b.height || 0) - (a.height || 0) || (b.bitrate || 0) - (a.bitrate || 0),
+    ),
   );
+}
+
+/**
+ * A post with two or more clips otherwise saves every one under the same
+ * filename (X videos don't carry an index). Number each clip so a later save
+ * doesn't overwrite the earlier one. A single clip keeps its plain name.
+ */
+export function numberExtraVideos(variants: Variant[]): void {
+  const order: string[] = [];
+  for (const variant of variants) {
+    if (variant.kind !== "video") continue;
+    const key = variant.group || variant.id;
+    if (!order.includes(key)) order.push(key);
+  }
+  if (order.length < 2) return;
+  for (const variant of variants) {
+    if (variant.kind !== "video") continue;
+    variant.index = order.indexOf(variant.group || variant.id) + 1;
+  }
 }
 
 /**
