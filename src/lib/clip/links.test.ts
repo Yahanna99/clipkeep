@@ -4,6 +4,7 @@ import {
   extractPostUrl,
   isConcretePost,
   isInstagramLink,
+  mediaFocus,
   platformOf,
   xShortTarget,
 } from "./links.ts";
@@ -60,11 +61,26 @@ describe("extractPostUrl", () => {
       "https://pic.x.com/6HeC0h7d4u",
     );
     assert.equal(extractPostUrl("pic.x.com/6HeC0h7d4u"), "https://pic.x.com/6HeC0h7d4u");
+    assert.equal(extractPostUrl(`https://t.co/SqVAoX0Q3L ${X_POST}`), X_POST);
   });
 
   it("never extracts an Instagram link", () => {
     assert.equal(extractPostUrl(INSTAGRAM_POST), null);
     assert.equal(extractPostUrl(`watch this ${INSTAGRAM_REEL} now`), null);
+  });
+});
+
+describe("mediaFocus", () => {
+  it("reads the photo or video a link points at", () => {
+    assert.deepEqual(mediaFocus("https://x.com/someuser/status/1234567890123/video/2"), {
+      kind: "video",
+      index: 2,
+    });
+    assert.deepEqual(mediaFocus("https://x.com/someuser/status/1234567890123/photo/3"), {
+      kind: "image",
+      index: 3,
+    });
+    assert.equal(mediaFocus(X_POST), null);
   });
 });
 

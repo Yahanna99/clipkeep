@@ -1,14 +1,26 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
-import { allTargetsOf, videoGroups } from "./targets.ts";
+import { allTargetsOf, numberExtraVideos, videoGroups } from "./targets.ts";
 import type { ClipMedia, Variant } from "./types.ts";
 
 function variant(partial: Partial<Variant> & { id: string }): Variant {
-  return { kind: "video", label: partial.id, url: `https://example.com/${partial.id}`, ext: "mp4", ...partial };
+  return {
+    kind: "video",
+    label: partial.id,
+    url: `https://example.com/${partial.id}`,
+    ext: "mp4",
+    ...partial,
+  };
 }
 
 function media(variants: Variant[]): ClipMedia {
-  return { platform: "tiktok", sourceUrl: "https://tiktok.com/@x/video/1", title: "TikTok", author: "x", variants };
+  return {
+    platform: "tiktok",
+    sourceUrl: "https://tiktok.com/@x/video/1",
+    title: "TikTok",
+    author: "x",
+    variants,
+  };
 }
 
 describe("videoGroups", () => {
@@ -24,6 +36,25 @@ describe("videoGroups", () => {
     assert.equal(groups.length, 3);
     assert.equal(groups[2][0].id, "video-hd");
     assert.equal(groups[2][1].id, "video-sd");
+  });
+});
+
+describe("numberExtraVideos", () => {
+  it("numbers each clip in a multi-video post and leaves a single clip alone", () => {
+    const one = [variant({ id: "only", group: "a" })];
+    numberExtraVideos(one);
+    assert.equal(one[0].index, undefined);
+
+    const two = [
+      variant({ id: "a-hd", group: "a", height: 1080 }),
+      variant({ id: "a-sd", group: "a", height: 720 }),
+      variant({ id: "b-hd", group: "b", height: 1080 }),
+    ];
+    numberExtraVideos(two);
+    assert.deepEqual(
+      two.map((item) => item.index),
+      [1, 1, 2],
+    );
   });
 });
 

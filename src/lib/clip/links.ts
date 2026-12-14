@@ -72,6 +72,19 @@ export function isXShortHost(hostname: string): boolean {
   return XSHORT.has(hostname.toLowerCase().replace(/^www\./, ""));
 }
 
+/** `/video/2` and `/photo/2` on an X link pick that item. Absent when the link is just the post. */
+export function mediaFocus(raw: string): { kind: "image" | "video"; index: number } | null {
+  try {
+    const match = new URL(ensureHttp(raw)).pathname.match(/\/(video|photo)\/(\d+)\/?$/i);
+    if (!match) return null;
+    const index = Number(match[2]);
+    if (!Number.isInteger(index) || index < 1) return null;
+    return { kind: match[1].toLowerCase() === "photo" ? "image" : "video", index };
+  } catch {
+    return null;
+  }
+}
+
 function unescapeShortTarget(value: string): string {
   return value.replace(/\\\//g, "/").replace(/&amp;/gi, "&").trim();
 }
@@ -170,15 +183,19 @@ export function extractPostUrl(input: string): string | null {
   for (const match of text.matchAll(EMBEDDED)) {
     if (match[1]) found.push(match[1]);
   }
+  const concrete: string[] = [];
+  const loose: string[] = [];
   for (const item of found) {
     const url = ensureHttp(trimTail(item));
-    if (platformOf(url) && isConcretePost(url)) return url;
+    if (!platformOf(url)) continue;
+    loose.push(url);
+    if (isConcretePost(url)) concrete.push(url);
   }
-  for (const item of found) {
-    const url = ensureHttp(trimTail(item));
-    if (platformOf(url)) return url;
-  }
-  return null;
+  // A pasted post often leads with a t.co to some other site. Prefer the real status link.
+  const status = concrete.find((url) => /\/status\/\d+/.test(url));
+  if (status) return status;
+  if (concrete.length) return concrete[0];
+  return loose[0] ?? null;
 }
 
 export function slug(value: string, fallback: string): string {

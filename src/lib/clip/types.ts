@@ -24,5 +24,7 @@ export type ClipMedia = {
   thumbnail?: string;
   duration?: number;
   notice?: string;
+  /** Set when the pasted link points at one photo or video inside the post. */
+  focus?: { kind: "image" | "video"; index: number };
   variants: Variant[];
 };
