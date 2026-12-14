@@ -1,6 +1,14 @@
 import { ByteLru } from "./cache";
 import { egressFetch } from "./egress.server";
-import { ensureHttp, extractPostUrl, isInstagramLink, isRedditHost, platformOf } from "./links";
+import {
+  ensureHttp,
+  extractPostUrl,
+  isInstagramLink,
+  isRedditHost,
+  isXShortHost,
+  platformOf,
+  xShortTarget,
+} from "./links";
 import type { ClipMedia, Variant } from "./types";
 
 const UA =
@@ -51,10 +59,13 @@ async function resolveTikTok(raw: string): Promise<ClipMedia> {
   let data: Record<string, unknown> | null = null;
   for (let attempt = 0; attempt < 3; attempt += 1) {
     if (attempt) await new Promise((resolve) => setTimeout(resolve, 1100));
-    const response = await readText(`https://www.tikwm.com/api/?hd=1&url=${encodeURIComponent(sourceUrl)}`, {
-      "User-Agent": UA,
-      Accept: "application/json",
-    });
+    const response = await readText(
+      `https://www.tikwm.com/api/?hd=1&url=${encodeURIComponent(sourceUrl)}`,
+      {
+        "User-Agent": UA,
+        Accept: "application/json",
+      },
+    );
     const json = asRecord(await response.json().catch(() => null));
     const next = asRecord(json?.data);
     if (response.ok && next && json?.code === 0) {
@@ -65,13 +76,17 @@ async function resolveTikTok(raw: string): Promise<ClipMedia> {
     if (!/limit|too many|rate/i.test(message)) break;
   }
   if (!data) {
-    throw new ClipError("TikTok didn’t return that post. Check that it’s public, then paste the share link again.");
+    throw new ClipError(
+      "TikTok didn’t return that post. Check that it’s public, then paste the share link again.",
+    );
   }
   const author = asRecord(data.author);
   const handle = str(author?.unique_id);
   const name = str(author?.nickname) || handle || "TikTok";
   const title = str(data.title) || "TikTok";
-  const images = Array.isArray(data.images) ? data.images.filter((item): item is string => typeof item === "string") : [];
+  const images = Array.isArray(data.images)
+    ? data.images.filter((item): item is string => typeof item === "string")
+    : [];
   // Live Photo motion videos ride alongside the stills in `live_images`
   // (same order, one per slide). Without these, Live Photos save as plain photos.
   const liveImages = Array.isArray(data.live_images)
@@ -161,18 +176,84 @@ function xStatusId(raw: string): string | null {
   }
 }
 
-async function resolveX(raw: string): Promise<ClipMedia> {
-  let source = ensureHttp(raw);
-  if (new URL(source).hostname.replace(/^www\./, "") === "t.co") {
-    const response = await fetch(source, {
+function httpUrl(value: string, base: string): string | null {
+  try {
+    const url = new URL(value, base);
+    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
+    return url.toString();
+  } catch {
+    return null;
+  }
+}
+
+/** Read only the start of a short-link page — the destination is in the first few hundred bytes. */
+async function readHead(response: Response, max = 8192): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const chunks: Uint8Array[] = [];
+  let size = 0;
+  while (size < max) {
+    const { done, value } = await reader.read();
+    if (done || !value) break;
+    chunks.push(value);
+    size += value.byteLength;
+  }
+  await reader.cancel().catch(() => undefined);
+  const bytes = new Uint8Array(Math.min(size, max));
+  let offset = 0;
+  for (const chunk of chunks) {
+    const take = Math.min(chunk.byteLength, bytes.byteLength - offset);
+    if (take <= 0) break;
+    bytes.set(chunk.subarray(0, take), offset);
+    offset += take;
+  }
+  return new TextDecoder().decode(bytes.subarray(0, offset));
+}
+
+/**
+ * t.co and pic.x.com are the links X actually hands out. A browser user agent
+ * gets a 200 HTML refresh instead of a Location header, so follow with a plain
+ * client and, if that still comes back as a page, read the refresh target.
+ */
+async function expandXShort(raw: string): Promise<string> {
+  let current = ensureHttp(raw);
+  for (let hop = 0; hop < 4; hop += 1) {
+    let host = "";
+    try {
+      const url = new URL(current);
+      if (url.protocol !== "http:" && url.protocol !== "https:") break;
+      host = url.hostname;
+    } catch {
+      break;
+    }
+    if (!isXShortHost(host)) return current;
+    const response = await fetch(current, {
       redirect: "manual",
-      headers: { "User-Agent": UA },
+      headers: {
+        "User-Agent": "ClipkeepLink/1.0",
+        Accept: "text/html,application/xhtml+xml",
+      },
       signal: AbortSignal.timeout(12000),
     });
     const location = response.headers.get("location");
-    if (!location) throw new ClipError("That short X link didn’t open. Paste the post link instead.");
-    source = new URL(location, source).toString();
+    if (location) {
+      await response.body?.cancel().catch(() => undefined);
+      const next = httpUrl(location, current);
+      if (!next) throw new ClipError("That short X link didn’t open. Paste the post link instead.");
+      current = next;
+      continue;
+    }
+    const target = xShortTarget(await readHead(response));
+    if (!target) throw new ClipError("That short X link didn’t open. Paste the post link instead.");
+    const next = httpUrl(target, current);
+    if (!next) throw new ClipError("That short X link didn’t open. Paste the post link instead.");
+    current = next;
   }
+  return current;
+}
+
+async function resolveX(raw: string): Promise<ClipMedia> {
+  const source = await expandXShort(raw);
   const id = xStatusId(source);
   if (!id) throw new ClipError("Paste the X post link — the one with /status/ in it.");
   const response = await readText(`https://api.fxtwitter.com/status/${id}`, {
@@ -182,7 +263,9 @@ async function resolveX(raw: string): Promise<ClipMedia> {
   const json = asRecord(await response.json().catch(() => null));
   const tweet = asRecord(json?.tweet);
   if (!response.ok || !tweet) {
-    throw new ClipError("X didn’t return that post. It may be private, deleted, or still processing.");
+    throw new ClipError(
+      "X didn’t return that post. It may be private, deleted, or still processing.",
+    );
   }
   const author = asRecord(tweet.author);
   const media = asRecord(tweet.media);
@@ -214,7 +297,10 @@ async function resolveX(raw: string): Promise<ClipMedia> {
     const formats = Array.isArray(item.formats) ? item.formats : [];
     const mp4s = formats
       .map((format) => asRecord(format))
-      .filter((format): format is Record<string, unknown> => !!format && str(format.container) === "mp4" && !!str(format.url));
+      .filter(
+        (format): format is Record<string, unknown> =>
+          !!format && str(format.container) === "mp4" && !!str(format.url),
+      );
     if (mp4s.length) {
       const ranked = [...mp4s].sort((a, b) => (num(b.bitrate) || 0) - (num(a.bitrate) || 0));
       for (const format of ranked) {
@@ -258,7 +344,9 @@ async function resolveX(raw: string): Promise<ClipMedia> {
       break;
     }
   }
-  const firstVideo = all.map((entry) => asRecord(entry)).find((item) => item && str(item.type) === "video");
+  const firstVideo = all
+    .map((entry) => asRecord(entry))
+    .find((item) => item && str(item.type) === "video");
   return {
     platform: "x",
     sourceUrl: str(tweet.url) || `https://x.com/i/status/${id}`,
@@ -271,11 +359,14 @@ async function resolveX(raw: string): Promise<ClipMedia> {
   };
 }
 
-export async function resolveClipUrl(input: string, options?: { fresh?: boolean }): Promise<ClipMedia> {
+export async function resolveClipUrl(
+  input: string,
+  options?: { fresh?: boolean },
+): Promise<ClipMedia> {
   if (isInstagramLink(input)) {
     throw new ClipError("Instagram links aren’t supported. Paste a TikTok or X link.");
   }
-  const extracted = extractPostUrl(input);
+  let extracted = extractPostUrl(input);
   if (!extracted) {
     let hostname = "";
     try {
@@ -288,10 +379,18 @@ export async function resolveClipUrl(input: string, options?: { fresh?: boolean 
     }
     throw new ClipError("Paste a TikTok or X link.");
   }
+  // Open t.co / pic.x.com before the cache key, so the status id is what we store.
+  if (platformOf(extracted) === "x" && isXShortHost(new URL(ensureHttp(extracted)).hostname)) {
+    extracted = await expandXShort(extracted);
+  }
   const platform = platformOf(extracted);
   const statusId = platform === "x" ? extracted.match(/\/status\/(\d+)/)?.[1] : null;
   const cacheKey =
-    platform === "x" && statusId ? `x:${statusId}` : platform === "tiktok" ? `tt:${extracted.split("?")[0]}` : "";
+    platform === "x" && statusId
+      ? `x:${statusId}`
+      : platform === "tiktok"
+        ? `tt:${extracted.split("?")[0]}`
+        : "";
   if (!options?.fresh && cacheKey) {
     const hit = resolveCache.get(cacheKey);
     if (hit) return hit;
