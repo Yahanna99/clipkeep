@@ -22,7 +22,7 @@
   --color-accent-bright: #6babff;
   --color-accent-fg: #f4f8ff;
   --color-border: #1a2f52;
-  --color-danger: #f07167;
+  --color-danger: #ffb4ad;
   --color-success: #34d399;
   --shadow-border: 0 0 0 1px color-mix(in oklab, var(--color-accent) 28%, transparent);
   --shadow-border-hover: 0 0 0 1px color-mix(in oklab, var(--color-accent-bright) 55%, transparent);
@@ -152,14 +152,7 @@
 @keyframes rise-bounce {
   0% {
     opacity: 0;
-    transform: translateY(18px) scale(0.96);
-  }
-  55% {
-    opacity: 1;
-    transform: translateY(-4px) scale(1.02);
-  }
-  78% {
-    transform: translateY(2px) scale(0.995);
+    transform: translateY(10px);
   }
   100% {
     opacity: 1;
@@ -180,11 +173,11 @@
 }
 
 .pressable:hover:not(:disabled):not([aria-disabled="true"]) {
-  transform: translateY(-2px) scale(1.02);
+  transform: translateY(-1px);
 }
 
 .pressable:active:not(:disabled):not([aria-disabled="true"]) {
-  transform: scale(0.94);
+  transform: scale(0.98);
   transition-duration: 80ms;
 }
 
@@ -431,14 +424,14 @@
 .hero-orbit-line {
   grid-area: 1 / 1;
   margin: 0;
-  font-family: var(--font-display);
-  font-size: clamp(1.4rem, 3.6vw, 1.95rem);
+  font-family: var(--font-sans);
+  font-size: clamp(1.15rem, 3vw, 1.45rem);
   font-weight: 600;
-  font-style: italic;
-  letter-spacing: -0.03em;
-  line-height: 1.18;
-  color: var(--color-fg);
-  text-shadow: 0 0 24px color-mix(in oklab, var(--color-accent) 35%, transparent);
+  font-style: normal;
+  letter-spacing: -0.02em;
+  line-height: 1.3;
+  color: #f7fbff;
+  text-shadow: none;
   transform-origin: left center;
   will-change: transform, opacity;
 }
@@ -509,7 +502,7 @@
     0 0 0 6px color-mix(in oklab, var(--color-accent) 16%, transparent),
     inset 0 1px 0 color-mix(in oklab, white 10%, transparent),
     0 28px 56px -24px color-mix(in oklab, var(--color-accent) 35%, transparent);
-  transform: translateY(-1px) scale(1.005);
+  transform: translateY(-1px);
 }
 
 .btn-ghost {
@@ -971,7 +964,20 @@
   margin-top: 2px !important;
   font-size: 12.5px !important;
   line-height: 1.45 !important;
-  color: var(--color-subtle) !important;
+  color: var(--color-muted) !important;
+}
+
+.error-panel {
+  color: #ffd4cf;
+  background:
+    linear-gradient(
+      165deg,
+      color-mix(in oklab, var(--color-danger) 16%, var(--color-surface-2)),
+      color-mix(in oklab, var(--color-surface) 92%, transparent)
+    );
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-danger) 42%, transparent),
+    inset 0 1px 0 0 color-mix(in oklab, white 8%, transparent);
 }
 
 .clip-toast-icon {

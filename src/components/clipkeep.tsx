@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ClipboardPaste, Download, ExternalLink, X } from "lucide-react";
 import { toast, Toaster } from "sonner";
 import { extractPostUrl, isConcretePost, isInstagramLink, isRedditHost, platformOf, slug } from "@/lib/clip/links";
+import { incompleteLinkMessage } from "@/lib/clip/reasons";
 import { stampMp4Times } from "@/lib/clip/mp4";
 import { mapStaggered } from "@/lib/clip/pool";
 import {
@@ -43,6 +44,13 @@ type ReadyFile = { file: File; files: File[]; url: string };
 function platformName(platform: Platform): string {
   if (platform === "tiktok") return "TikTok";
   return "X";
+}
+
+function ensureHttpHost(raw: string): string {
+  const value = raw.trim();
+  if (!value) return value;
+  if (/^https?:\/\//i.test(value)) return value;
+  return `https://${value}`;
 }
 
 function imagesOf(media: ClipMedia): Variant[] {
@@ -122,11 +130,11 @@ function writeHistory(items: HistoryItem[]) {
 
 function errorText(error: unknown): string {
   const message = error instanceof Error ? error.message : "Couldn’t read that link.";
-  return message.replace(/^.*?Error:\s*/, "");
+  return message.replace(/^(?:ClipError|Error):\s*/, "");
 }
 
 function retryable(message: string): boolean {
-  return !/isn’t TikTok|full https|too long|Paste a|private|cut off|won’t save|doesn’t save|doesn’t have|rate-limiting|age-restricted/i.test(
+  return !/isn’t TikTok|full https|too long|Paste a|Paste the|private|cut off|won’t save|doesn’t save|doesn’t have|doesn’t exist|does not exist|rate-limiting|age-restricted|PRIVATE_TWEET|NOT_FOUND|status_self_see|only visible|not a video|not a TikTok|resolver said|returned status|returned author_status|blocked the request|API_FAIL/i.test(
     message,
   );
 }
@@ -566,14 +574,15 @@ export function Clipkeep() {
     if (!url || !isConcretePost(url)) {
       let host = "";
       try {
-        host = new URL(input.trim()).hostname;
+        host = new URL(ensureHttpHost(input)).hostname;
       } catch {
         host = "";
       }
+      const platform = url ? platformOf(url) : platformOf(input);
       setError(
         host && isRedditHost(host)
           ? "Clipkeep doesn’t save Reddit posts. Paste a TikTok or X link."
-          : "Paste a TikTok or X link.",
+          : incompleteLinkMessage(platform, host),
       );
       setStatus("error");
       return;
@@ -984,7 +993,7 @@ export function Clipkeep() {
           ) : null}
 
           {status === "error" && error ? (
-            <p role="alert" className="reveal glass-panel mt-6 px-4 py-3 text-sm leading-relaxed text-danger">
+            <p role="alert" className="reveal glass-panel error-panel mt-6 px-4 py-3 text-sm leading-relaxed">
               {error}
             </p>
           ) : null}

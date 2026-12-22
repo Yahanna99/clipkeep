@@ -11,6 +11,7 @@ import {
   xAgeRestricted,
   xShortTarget,
 } from "./links";
+import { tiktokFailureMessage, tiktokPageStatus, xFailureMessage } from "./reasons";
 import { numberExtraVideos } from "./targets";
 import type { ClipMedia, Variant } from "./types";
 
@@ -60,6 +61,7 @@ function qualityLabel(width?: number, height?: number): string {
 async function resolveTikTok(raw: string): Promise<ClipMedia> {
   const sourceUrl = ensureHttp(raw);
   let data: Record<string, unknown> | null = null;
+  let resolverMsg = "";
   for (let attempt = 0; attempt < 3; attempt += 1) {
     if (attempt) await new Promise((resolve) => setTimeout(resolve, 1100));
     const response = await readText(
@@ -75,13 +77,11 @@ async function resolveTikTok(raw: string): Promise<ClipMedia> {
       data = next;
       break;
     }
-    const message = str(json?.msg) || "";
-    if (!/limit|too many|rate/i.test(message)) break;
+    resolverMsg = str(json?.msg) || resolverMsg;
+    if (!/limit|too many|rate/i.test(resolverMsg)) break;
   }
   if (!data) {
-    throw new ClipError(
-      "TikTok didn’t return that post. Check that it’s public, then paste the share link again.",
-    );
+    throw new ClipError(await tiktokMissReason(sourceUrl, resolverMsg));
   }
   const author = asRecord(data.author);
   const handle = str(author?.unique_id);
@@ -255,27 +255,45 @@ async function expandXShort(raw: string): Promise<string> {
   return current;
 }
 
-/**
- * fxtwitter says "not found" both for a deleted post and for a public post X
- * has age-restricted. The public page names the age gate, so say that instead
- * of guessing the account is private.
- */
-async function xMissReason(id: string): Promise<string> {
-  const generic = "X didn’t return that post. It may be private, deleted, or still processing.";
+async function tiktokMissReason(sourceUrl: string, resolverMsg: string): Promise<string> {
   try {
-    const response = await fetch(`https://x.com/i/status/${id}`, {
+    const response = await fetch(sourceUrl, {
       headers: { "User-Agent": UA, Accept: "text/html" },
       redirect: "follow",
       signal: AbortSignal.timeout(12000),
     });
-    const html = await readHead(response, 400_000);
-    if (xAgeRestricted(html)) {
-      return "This post is public, but X marks it as age-restricted. X only shows that video to a logged-in account, so Clipkeep can’t save it.";
-    }
+    const html = await readHead(response, 500_000);
+    return tiktokFailureMessage(tiktokPageStatus(html), resolverMsg);
   } catch {
-    /* keep the generic reason */
+    return tiktokFailureMessage(null, resolverMsg);
   }
-  return generic;
+}
+
+/**
+ * fxtwitter says "not found" both for a missing post and for a public post X
+ * has age-restricted. The public page names the age gate when that is the case.
+ */
+async function xMissReason(
+  id: string,
+  httpStatus: number,
+  apiCode?: number,
+  apiMessage?: string,
+): Promise<string> {
+  let ageRestricted = false;
+  if (httpStatus === 404 || apiCode === 404 || /^NOT_FOUND$/i.test(apiMessage || "")) {
+    try {
+      const response = await fetch(`https://x.com/i/status/${id}`, {
+        headers: { "User-Agent": UA, Accept: "text/html" },
+        redirect: "follow",
+        signal: AbortSignal.timeout(12000),
+      });
+      const html = await readHead(response, 400_000);
+      ageRestricted = xAgeRestricted(html);
+    } catch {
+      ageRestricted = false;
+    }
+  }
+  return xFailureMessage({ httpStatus, apiCode, apiMessage, ageRestricted });
 }
 
 async function resolveX(raw: string): Promise<ClipMedia> {
@@ -289,7 +307,9 @@ async function resolveX(raw: string): Promise<ClipMedia> {
   const json = asRecord(await response.json().catch(() => null));
   const tweet = asRecord(json?.tweet);
   if (!response.ok || !tweet) {
-    throw new ClipError(await xMissReason(id));
+    throw new ClipError(
+      await xMissReason(id, response.status, num(json?.code), str(json?.message)),
+    );
   }
   const author = asRecord(tweet.author);
   const media = asRecord(tweet.media);
