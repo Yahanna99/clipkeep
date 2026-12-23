@@ -835,7 +835,7 @@ export function Clipkeep() {
   return (
     <>
       <Toaster
-        theme="dark"
+        theme="light"
         position="top-right"
         gap={10}
         offset={16}
@@ -856,33 +856,30 @@ export function Clipkeep() {
           },
         }}
       />
-      <div className="app-shell">
-      <div aria-hidden="true" className="hero-orb hero-orb-a" />
-      <div aria-hidden="true" className="hero-orb hero-orb-b" />
-      <div className="app-frame relative mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pb-16 pt-6 sm:px-6">
+      <div className="app-shell redesign-shell">
+      <div className="app-frame relative mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 pb-16 pt-4 sm:px-6">
+        <header className="topbar reveal">
+          <h1 className="brand-lockup">
+            <Mark className="size-10" />
+            <BrandTitle />
+          </h1>
+          <p className="topbar-meta">TikTok · X</p>
+        </header>
         <main className="flex flex-1 flex-col">
-          <section className="mt-8 sm:mt-12">
-            <div className="reveal flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent">
-                TikTok · X
-              </p>
-              <p className="chip hidden items-center sm:inline-flex">Photos · videos · no watermark</p>
-            </div>
-            <h1 className="brand-lockup reveal reveal-delay-1 mt-4">
-              <Mark className="size-12 sm:size-14" />
-              <BrandTitle />
-            </h1>
+          <section className="hero-block">
+            <p className="eyebrow reveal">Public posts only</p>
+            <h2 className="hero-title reveal reveal-delay-1">Save the clip.</h2>
             <div className="reveal reveal-delay-2">
               <CapabilityOrbit />
             </div>
             <p className="sr-only">
               Clipkeep keeps TikToks watermark-free, grabs videos and photos from X, saves TikTok Live Photos, pulls every photo in a post, and downloads original quality.
             </p>
-            <p className="reveal reveal-delay-3 mt-5 max-w-md text-base leading-relaxed text-muted">
+            <p className="hero-copy reveal reveal-delay-3">
               Paste a public post. Save the video, one photo, every still — or everything at once. Original quality, watermark-free.
             </p>
             <form
-              className="reveal reveal-delay-4 mt-8"
+              className="reveal reveal-delay-4 mt-6"
               onSubmit={(event) => {
                 event.preventDefault();
                 void fetchPost(inputRef.current?.value || draft, true);
@@ -989,8 +986,8 @@ export function Clipkeep() {
           ) : null}
 
           {status === "ready" && media && selected ? (
-            <article className="reveal result-card result-enter mt-8">
-              <div className="overflow-hidden rounded-xl bg-bg">
+            <article className="reveal result-card result-stage result-enter mt-8">
+              <div className="preview-frame overflow-hidden">
                 {selected.kind === "video" ? (
                   <video
                     key={selected.id}
@@ -1132,7 +1129,7 @@ export function Clipkeep() {
                   </div>
                 ) : null}
 
-                <div className="save-row mt-5 flex flex-col gap-2 sm:flex-row">
+                <div className="save-row save-dock mt-5 flex flex-col gap-2 sm:flex-row">
                   <a
                     href={ready?.url}
                     download={ready?.file.name || downloadName}
@@ -1346,9 +1343,9 @@ function HowTo() {
     },
   ];
   return (
-    <section className="mt-10">
-      <h2 className="text-sm font-semibold text-muted">How to copy a link</h2>
-      <ul className="mt-3 grid gap-3">
+    <section className="howto-block mt-10">
+      <h2 className="section-label">How to copy a link</h2>
+      <ul className="howto-grid mt-3 grid gap-3">
         {steps.map((step, index) => (
           <li
             key={step.platform}

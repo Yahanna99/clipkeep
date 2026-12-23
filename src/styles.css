@@ -1378,3 +1378,257 @@
     opacity: 0.2;
   }
 }
+
+/* ——— Bold redesign: light product surface, new hierarchy ——— */
+
+.redesign,
+.redesign-shell {
+  --color-bg: #f4f0e6;
+  --color-surface: #fffdf8;
+  --color-surface-2: #efe8da;
+  --color-fg: #1c1915;
+  --color-muted: #5e584e;
+  --color-subtle: #7a7368;
+  --color-accent: #1d5fd1;
+  --color-accent-bright: #3b82f6;
+  --color-accent-fg: #f8fbff;
+  --color-border: #e2d9c8;
+  --color-danger: #9f2d2d;
+  --color-success: #0f7a4a;
+}
+
+.redesign-shell.app-shell {
+  background:
+    radial-gradient(ellipse 80% 40% at 50% -10%, rgba(29, 95, 209, 0.12), transparent 60%),
+    linear-gradient(180deg, #f7f3ea 0%, #f4f0e6 48%, #efe8da 100%);
+  color: var(--color-fg);
+}
+
+.redesign-shell.app-shell::before {
+  display: none;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.35rem 0 0.85rem;
+  border-bottom: 1px solid color-mix(in oklab, var(--color-fg) 8%, transparent);
+}
+
+.topbar-meta {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 650;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.redesign .brand-title-text {
+  font-family: "Clipkeep Display", "Arial Black", sans-serif;
+  font-size: 28px;
+  letter-spacing: -0.03em;
+  color: var(--color-fg);
+  text-shadow: none;
+}
+
+.hero-block {
+  padding-top: 1.6rem;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-accent);
+}
+
+.hero-title {
+  margin: 0.45rem 0 0;
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 9vw, 4.4rem);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  line-height: 0.95;
+  color: var(--color-fg);
+}
+
+.hero-copy {
+  margin: 0.9rem 0 0;
+  max-width: 34rem;
+  font-size: 1.02rem;
+  line-height: 1.55;
+  color: var(--color-muted);
+}
+
+.redesign .hero-orbit {
+  margin-top: 1rem;
+  max-width: none;
+}
+
+.redesign .hero-orbit-card {
+  min-height: 0;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+}
+
+.redesign .hero-orbit-card::before {
+  display: none;
+}
+
+.redesign .hero-orbit-line {
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 3.4vw, 1.55rem);
+  font-style: italic;
+  font-weight: 550;
+  color: var(--color-accent);
+}
+
+.redesign .composer,
+.redesign .result-card,
+.redesign .howto-item,
+.redesign .glass-panel,
+.redesign .recent-card {
+  background: var(--color-surface);
+  box-shadow:
+    0 0 0 1px color-mix(in oklab, var(--color-fg) 8%, transparent),
+    0 18px 40px -28px rgba(48, 36, 18, 0.35);
+  backdrop-filter: none;
+}
+
+.redesign .composer {
+  padding: 0.45rem;
+  border-radius: 1.35rem;
+}
+
+.redesign .clip-input {
+  background: #f7f3ea;
+  color: var(--color-fg);
+  box-shadow: none;
+}
+
+.redesign .btn-ghost,
+.redesign .segment,
+.redesign .chip {
+  color: var(--color-fg);
+  background: #f7f3ea;
+  box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-fg) 10%, transparent);
+}
+
+.redesign .btn-accent,
+.redesign .save-btn {
+  color: #fff;
+  background: linear-gradient(180deg, #3b82f6, #1d5fd1);
+  box-shadow: 0 10px 24px -14px rgba(29, 95, 209, 0.8);
+}
+
+.redesign .chip-live,
+.redesign .segment[data-active="true"] {
+  color: #fff;
+  background: #1d5fd1;
+}
+
+.section-label {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+.howto-grid {
+  grid-template-columns: 1fr;
+}
+
+.redesign .howto-icon {
+  color: var(--color-accent);
+  background: #eef4ff;
+  box-shadow: none;
+}
+
+.redesign .result-stage {
+  padding: 0.7rem;
+  border-radius: 1.5rem;
+}
+
+.redesign .preview-frame {
+  border-radius: 1.1rem;
+  background: #17140f;
+}
+
+.redesign .error-panel {
+  color: #6d1f1f;
+  background: #fff4f2;
+  font-weight: 600;
+  box-shadow: 0 0 0 1px #e7b4ae;
+}
+
+.redesign .save-note {
+  color: #0f7a4a;
+  font-weight: 600;
+}
+
+.redesign .clip-toast {
+  background: #fffdf8 !important;
+  border-color: #e2d9c8 !important;
+  color: #1c1915 !important;
+}
+
+.redesign .clip-toast-title {
+  color: #1c1915 !important;
+}
+
+.redesign .clip-toast-desc {
+  color: #5e584e !important;
+}
+
+@media (min-width: 720px) {
+  .howto-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .redesign .result-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(16rem, 0.95fr);
+    gap: 0.4rem 1rem;
+    align-items: start;
+  }
+
+  .redesign .result-stage .preview-frame {
+    grid-row: 1 / span 2;
+  }
+
+  .redesign .result-stage .save-dock {
+    flex-direction: column;
+  }
+
+  .redesign .result-stage .save-btn,
+  .redesign .result-stage .save-dock > * {
+    width: 100%;
+    white-space: nowrap;
+  }
+}
+
+@media (max-width: 639px) {
+  .redesign .save-dock {
+    position: sticky;
+    bottom: max(0.6rem, env(safe-area-inset-bottom));
+    z-index: 5;
+    padding: 0.55rem;
+    border-radius: 1rem;
+    background: color-mix(in oklab, #fffdf8 92%, transparent);
+    box-shadow: 0 0 0 1px color-mix(in oklab, var(--color-fg) 8%, transparent);
+  }
+
+  .redesign .brand-title-text {
+    font-size: 26px;
+  }
+}

@@ -19,7 +19,7 @@ export const Route = createRootRoute({
         content:
           "Save public photos and videos from TikTok and X. TikTok without the watermark.",
       },
-      { name: "theme-color", content: "#02060f" },
+      { name: "theme-color", content: "#f4f0e6" },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
@@ -33,7 +33,7 @@ export const Route = createRootRoute({
       <head>
         <HeadContent />
       </head>
-      <body className="bg-bg text-fg">
+      <body className="bg-bg text-fg redesign">
         <PreviewHostBridge />
         <AuthProvider>
           <Outlet />
