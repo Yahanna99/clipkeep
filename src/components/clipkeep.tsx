@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { Check, ClipboardPaste, Download, ExternalLink, X } from "lucide-react";
+import { Check, ClipboardPaste, Download, ExternalLink, Play, X } from "lucide-react";
 import { toast, Toaster } from "sonner";
 import { extractPostUrl, isConcretePost, isInstagramLink, isRedditHost, platformOf, slug } from "@/lib/clip/links";
 import { incompleteLinkMessage } from "@/lib/clip/reasons";
@@ -19,15 +19,6 @@ import { fileName, uniqueFileNames } from "@/lib/clip/names";
 import { allTargetsOf, videoGroups } from "@/lib/clip/targets";
 
 const HISTORY_KEY = "clipkeep.history.v1";
-
-const CAPABILITIES = [
-  "keeps TikToks watermark-free",
-  "grabs videos from X",
-  "saves TikTok Live Photos",
-  "pulls every photo in a post",
-  "downloads original quality",
-  "leaves the watermark behind",
-] as const;
 
 type HistoryItem = {
   id: string;
@@ -861,28 +852,37 @@ export function Clipkeep() {
       <div aria-hidden="true" className="hero-orb hero-orb-b" />
       <div className="relative mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pb-16 pt-6 sm:px-6">
         <main className="flex flex-1 flex-col">
-          <section className="mt-8 sm:mt-12">
-            <div className="reveal flex items-center justify-between gap-3">
-              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent">
-                TikTok · X
-              </p>
-              <p className="chip hidden items-center sm:inline-flex">Photos · videos · no watermark</p>
-            </div>
-            <h1 className="brand-lockup reveal reveal-delay-1 mt-4">
-              <Mark className="size-12 sm:size-14" />
+          <header className="topbar reveal">
+            <div className="brand-lockup topbar-brand">
+              <Mark className="size-9" />
               <BrandTitle />
-            </h1>
-            <div className="reveal reveal-delay-2">
-              <CapabilityOrbit />
             </div>
+            <div className="topbar-meta">
+              <span className="chip topbar-chip">
+                <PlatformIcon platform="tiktok" className="size-3.5" />
+                TikTok
+              </span>
+              <span className="chip topbar-chip">
+                <PlatformIcon platform="x" className="size-3.5" />
+                X
+              </span>
+              <span className="topbar-status">
+                <span className="topbar-dot" aria-hidden="true" />
+                Ready
+              </span>
+            </div>
+          </header>
+          <section className="mt-7 sm:mt-9">
+            <h1 className="hero-headline reveal reveal-delay-1">
+              Save the clip.
+              <br />
+              <span className="text-accent-bright">Keep it forever.</span>
+            </h1>
             <p className="sr-only">
               Clipkeep keeps TikToks watermark-free, grabs videos and photos from X, saves TikTok Live Photos, pulls every photo in a post, and downloads original quality.
             </p>
-            <p className="reveal reveal-delay-3 mt-5 max-w-md text-base leading-relaxed text-muted">
-              Paste a public post. Save the video, one photo, every still — or everything at once. Original quality, watermark-free.
-            </p>
             <form
-              className="reveal reveal-delay-4 mt-8"
+              className="reveal reveal-delay-2 mt-6"
               onSubmit={(event) => {
                 event.preventDefault();
                 void fetchPost(inputRef.current?.value || draft, true);
@@ -970,6 +970,14 @@ export function Clipkeep() {
                 <span className="text-subtle/80">Tap Paste, or paste once into the field</span>
               </div>
             </form>
+            <ul className="reveal reveal-delay-3 mt-5 flex flex-wrap gap-2" aria-label="What Clipkeep does">
+              {["No watermark", "Original quality", "Live Photos", "Save all"].map((feature) => (
+                <li key={feature} className="chip inline-flex items-center">
+                  <Check className="size-3.5 text-accent-bright" />
+                  {feature}
+                </li>
+              ))}
+            </ul>
           </section>
 
           {status === "loading" ? (
@@ -990,7 +998,44 @@ export function Clipkeep() {
 
           {status === "ready" && media && selected ? (
             <article className="reveal result-card mt-8">
-              <div className="overflow-hidden rounded-xl bg-bg">
+              <div className="result-head">
+                <div className="result-thumb" aria-hidden="true">
+                  {media.thumbnail || selected.kind === "image" ? (
+                    <img src={proxyUrl(media.thumbnail || selected.url, "thumb.jpg")} alt="" />
+                  ) : (
+                    <PlatformIcon platform={media.platform} className="size-6 text-accent-bright" />
+                  )}
+                  {selected.kind === "video" ? (
+                    <span className="result-thumb-play">
+                      <Play className="size-3 fill-current" />
+                    </span>
+                  ) : null}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <h2 className="truncate font-display text-lg font-semibold leading-snug tracking-tight">{media.title}</h2>
+                  <p className="mt-0.5 truncate text-sm text-muted">
+                    {media.author}
+                    {media.authorHandle ? ` · @${media.authorHandle}` : ""}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs text-muted">
+                    <span className="chip inline-flex items-center">
+                      <PlatformIcon platform={media.platform} />
+                      {platformName(media.platform)}
+                    </span>
+                    {media.platform === "tiktok" && (selected.noWatermark || photos.length > 0) ? (
+                      <span className="chip chip-live inline-flex items-center uppercase tracking-wide">No watermark</span>
+                    ) : null}
+                    {photos.length > 1 ? (
+                      <span className="chip inline-flex items-center tabular-nums">{photos.length} photos</span>
+                    ) : null}
+                    {formatDuration(media.duration) ? (
+                      <span className="chip inline-flex items-center tabular-nums">{formatDuration(media.duration)}</span>
+                    ) : null}
+                  </div>
+                  {media.notice ? <p className="mt-2.5 text-sm leading-relaxed text-muted">{media.notice}</p> : null}
+                </div>
+              </div>
+              <div className="mt-3 overflow-hidden rounded-xl bg-bg">
                 {selected.kind === "video" ? (
                   <video
                     key={selected.id}
@@ -1014,29 +1059,7 @@ export function Clipkeep() {
                   />
                 )}
               </div>
-              <div className="px-2 pb-2 pt-4">
-                <div className="flex flex-wrap items-center gap-2 text-xs text-muted">
-                  <span className="chip inline-flex items-center">
-                    <PlatformIcon platform={media.platform} />
-                    {platformName(media.platform)}
-                  </span>
-                  {media.platform === "tiktok" && (selected.noWatermark || photos.length > 0) ? (
-                    <span className="chip chip-live inline-flex items-center uppercase tracking-wide">No watermark</span>
-                  ) : null}
-                  {photos.length > 1 ? (
-                    <span className="chip inline-flex items-center tabular-nums">{photos.length} photos</span>
-                  ) : null}
-                  {formatDuration(media.duration) ? (
-                    <span className="chip inline-flex items-center tabular-nums">{formatDuration(media.duration)}</span>
-                  ) : null}
-                </div>
-                <h2 className="mt-2 truncate font-display text-xl font-semibold tracking-tight">{media.title}</h2>
-                <p className="mt-0.5 text-sm text-muted">
-                  {media.author}
-                  {media.authorHandle ? ` · @${media.authorHandle}` : ""}
-                </p>
-                {media.notice ? <p className="mt-3 text-sm leading-relaxed text-muted">{media.notice}</p> : null}
-
+              <div className="px-2 pb-2 pt-1">
                 {showKindToggle ? (
                   <div className="mt-4 flex flex-wrap gap-2">
                     {photos.length > 0 ? (
@@ -1132,7 +1155,25 @@ export function Clipkeep() {
                   </div>
                 ) : null}
 
-                <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                {preparing && !ready && progress ? (
+                  <div className="download-progress mt-5">
+                    <div
+                      className="download-progress-track"
+                      role="progressbar"
+                      aria-label="Download progress"
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={progress.percent != null ? Math.floor(progress.percent) : undefined}
+                    >
+                      <div
+                        className={`download-progress-fill${progress.percent == null ? " is-indeterminate" : ""}`}
+                        style={progress.percent != null ? { width: `${progress.percent}%` } : undefined}
+                      />
+                    </div>
+                    <p className="download-progress-label">{progressLabel(progress)}</p>
+                  </div>
+                ) : null}
+                <div className={`${preparing && !ready && progress ? "mt-3" : "mt-5"} flex flex-col gap-2 sm:flex-row`}>
                   <a
                     href={ready?.url}
                     download={ready?.file.name || downloadName}
@@ -1171,24 +1212,6 @@ export function Clipkeep() {
                     Open file
                   </a>
                 </div>
-                {preparing && !ready && progress ? (
-                  <div className="download-progress mt-4">
-                    <div
-                      className="download-progress-track"
-                      role="progressbar"
-                      aria-label="Download progress"
-                      aria-valuemin={0}
-                      aria-valuemax={100}
-                      aria-valuenow={progress.percent != null ? Math.floor(progress.percent) : undefined}
-                    >
-                      <div
-                        className={`download-progress-fill${progress.percent == null ? " is-indeterminate" : ""}`}
-                        style={progress.percent != null ? { width: `${progress.percent}%` } : undefined}
-                      />
-                    </div>
-                    <p className="download-progress-label">{progressLabel(progress)}</p>
-                  </div>
-                ) : null}
                 {saveNote && ready ? (
                   <p className="mt-3 text-sm leading-relaxed text-muted" role="status">
                     {saveNote}
@@ -1294,76 +1317,26 @@ function PhotoGrid({
 }
 
 
-function CapabilityOrbit() {
-  const [index, setIndex] = useState(0);
-  const [phase, setPhase] = useState<"enter" | "idle" | "exit">("idle");
-
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-
-    let exitTimer = 0;
-    let enterTimer = 0;
-    const cycle = window.setInterval(() => {
-      setPhase("exit");
-      exitTimer = window.setTimeout(() => {
-        setIndex((value) => (value + 1) % CAPABILITIES.length);
-        setPhase("enter");
-        enterTimer = window.setTimeout(() => setPhase("idle"), 520);
-      }, 320);
-    }, 2800);
-
-    return () => {
-      window.clearInterval(cycle);
-      window.clearTimeout(exitTimer);
-      window.clearTimeout(enterTimer);
-    };
-  }, []);
-
-  return (
-    <div className="hero-orbit mt-5">
-      <div className="hero-orbit-card">
-        <div className="hero-orbit-window" aria-hidden="true">
-          <p key={index} className={`hero-orbit-line is-${phase}`}>
-            {CAPABILITIES[index]}
-          </p>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 function HowTo() {
-  const steps: { platform: Platform; title: string; body: string }[] = [
-    {
-      platform: "tiktok",
-      title: "TikTok",
-      body: "Share → Copy link. Paste that, even if TikTok adds extra words. Videos come back without the watermark. Photo posts save every still, and Live Photos save the still plus its motion video.",
-    },
-    {
-      platform: "x",
-      title: "X",
-      body: "Open the post → Share → Copy link. Photo+video posts let you switch between stills and the clip, then pick a quality.",
-    },
+  const steps: { title: string; body: string }[] = [
+    { title: "Copy the link", body: "In TikTok or X, tap Share → Copy link." },
+    { title: "Paste & fetch", body: "Paste it here — extra words in the share text are fine." },
+    { title: "Tap save", body: "Pick a quality, a few photos, or Save all at once." },
   ];
   return (
     <section className="mt-10">
-      <h2 className="text-sm font-semibold text-muted">How to copy a link</h2>
-      <ul className="mt-3 grid gap-3">
+      <h2 className="text-sm font-semibold text-muted">How it works</h2>
+      <ol className="howto-strip mt-3">
         {steps.map((step, index) => (
-          <li
-            key={step.platform}
-            className={`howto-item reveal reveal-delay-${Math.min(index + 1, 5)}`}
-          >
-            <span className="howto-icon">
-              <PlatformIcon platform={step.platform} />
+          <li key={step.title} className={`howto-step reveal reveal-delay-${index + 1}`}>
+            <span className="howto-num" aria-hidden="true">
+              {index + 1}
             </span>
-            <div>
-              <p className="text-sm font-semibold tracking-tight">{step.title}</p>
-              <p className="mt-1 text-sm leading-relaxed text-muted">{step.body}</p>
-            </div>
+            <p className="howto-step-title">{step.title}</p>
+            <p className="howto-step-body">{step.body}</p>
           </li>
         ))}
-      </ul>
+      </ol>
     </section>
   );
 }
@@ -1389,31 +1362,32 @@ function HistoryRow({
           Clear
         </button>
       </div>
-      <ul className="mt-3 flex gap-3 overflow-x-auto pb-1">
+      <ul className="recent-list mt-3">
         {items.map((item) => (
-          <li
-            key={item.id}
-            className="recent-item relative w-28 shrink-0"
-            data-just-saved={item.id === justSavedId ? "true" : "false"}
-          >
-            <button type="button" onClick={() => onPick(item.sourceUrl)} className="recent-card">
-              <div className="flex aspect-[3/4] items-center justify-center bg-surface-2">
+          <li key={item.id} className="recent-row" data-just-saved={item.id === justSavedId ? "true" : "false"}>
+            <button type="button" onClick={() => onPick(item.sourceUrl)} className="recent-row-main">
+              <span className="recent-row-thumb" aria-hidden="true">
                 {item.thumbnail ? (
-                  <img src={proxyUrl(item.thumbnail, "thumb.jpg")} alt="" className="size-full object-cover" />
+                  <img src={proxyUrl(item.thumbnail, "thumb.jpg")} alt="" />
                 ) : (
-                  <PlatformIcon platform={item.platform} className="size-5 text-subtle" />
+                  <PlatformIcon platform={item.platform} className="size-4 text-subtle" />
                 )}
-              </div>
-              <p className="truncate px-2 pt-2 text-xs font-medium">{item.title}</p>
-              <p className="truncate px-2 pb-2 text-[10px] text-subtle">{item.author}</p>
+              </span>
+              <span className="recent-row-text">
+                <span className="recent-row-title">{item.title}</span>
+                <span className="recent-row-sub">
+                  {platformName(item.platform)} · {item.author}
+                </span>
+              </span>
+              <span className="recent-saved">Saved</span>
             </button>
             <button
               type="button"
               aria-label={`Remove ${item.title} from recent`}
               onClick={() => onRemove(item.id)}
-              className="pressable absolute right-1 top-1 flex size-9 items-center justify-center rounded-full bg-bg/85"
+              className="pressable recent-row-remove"
             >
-              <X className="size-3" />
+              <X className="size-3.5" />
             </button>
           </li>
         ))}
