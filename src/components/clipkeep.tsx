@@ -134,7 +134,7 @@ function errorText(error: unknown): string {
 }
 
 function retryable(message: string): boolean {
-  return !/isn’t TikTok|full https|too long|Paste a|Paste the|private|cut off|won’t save|doesn’t save|doesn’t have|doesn’t exist|does not exist|rate-limiting|age-restricted|PRIVATE_TWEET|NOT_FOUND|status_self_see|only visible|not a video|not a TikTok|resolver said|returned status|returned author_status|blocked the request|API_FAIL/i.test(
+  return !/isn’t TikTok|full https|too long|Paste a|Paste the|private|cut off|won’t save|doesn’t save|doesn’t have|doesn’t exist|does not exist|limiting requests|age-restricted|only visible|not a video|not a TikTok|download service|isn't available|isn’t available|couldn't find|couldn’t find|couldn't read|couldn’t read|author's account|author’s account|blocked the request|not a TikTok or X post/i.test(
     message,
   );
 }
@@ -480,6 +480,7 @@ export function Clipkeep() {
   const [progress, setProgress] = useState<ProgressSnapshot | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [saveFault, setSaveFault] = useState<string | null>(null);
+  const [saveNote, setSaveNote] = useState<string | null>(null);
   const [saveBounce, setSaveBounce] = useState(false);
   const [justSavedId, setJustSavedId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -650,6 +651,7 @@ export function Clipkeep() {
     let cancelledRun = false;
     setPreparing(true);
     setSaveFault(null);
+    setSaveNote(null);
     setProgress(null);
     clearReady();
     // Aggregate byte progress across this run's files (up to 2 at once).
@@ -773,34 +775,22 @@ export function Clipkeep() {
       void navigator
         .share({ files: shareFiles })
         .then(() => {
-          toast.success(
+          setSaveNote(
             shareFiles.length > 1
               ? allImages
-                ? `${shareFiles.length} photos ready`
-                : `${shareFiles.length} files ready`
-              : "Ready to save",
-            {
-              description:
-                shareFiles.length > 1
-                  ? allImages
-                    ? "Tap Save Images to add them to Photos."
-                    : "Tap Save Images or Save Video in the share sheet to add them to Photos."
-                  : "Tap Save Video or Save Image in the share sheet.",
-            },
+                ? "Photos are ready. Tap Save Images in the share sheet."
+                : "Files are ready. Tap Save Images or Save Video in the share sheet."
+              : "Ready to save. Tap Save Video or Save Image in the share sheet.",
           );
         })
         .catch((caught: unknown) => {
           if (cancelled(caught)) return;
           if (href) window.location.assign(href);
-          toast.success(saveCount > 1 ? `${saveCount} files saved` : "Saved", {
-            description: "Your download should start in a moment.",
-          });
+          setSaveNote("Saved. Your download should start in a moment.");
         });
       return;
     }
-    toast.success(saveCount > 1 ? `${saveCount} files saved` : "Saved", {
-      description: "Your download should start in a moment.",
-    });
+    setSaveNote("Saved. Your download should start in a moment.");
   }
 
   async function pasteLink() {
@@ -846,9 +836,9 @@ export function Clipkeep() {
     <>
       <Toaster
         theme="dark"
-        position="top-center"
+        position="top-right"
         gap={10}
-        offset={18}
+        offset={16}
         duration={3400}
         className="clip-toaster"
         icons={{
@@ -869,7 +859,7 @@ export function Clipkeep() {
       <div className="app-shell">
       <div aria-hidden="true" className="hero-orb hero-orb-a" />
       <div aria-hidden="true" className="hero-orb hero-orb-b" />
-      <div className="relative mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pb-16 pt-6 sm:px-6">
+      <div className="app-frame relative mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pb-16 pt-6 sm:px-6">
         <main className="flex flex-1 flex-col">
           <section className="mt-8 sm:mt-12">
             <div className="reveal flex items-center justify-between gap-3">
@@ -915,7 +905,7 @@ export function Clipkeep() {
                       enterKeyHint="go"
                       autoComplete="off"
                       onChange={(event) => onInput(event.currentTarget.value)}
-                      className="h-12 w-full rounded-xl bg-transparent px-4 pr-10 text-base text-fg outline-none placeholder:text-subtle"
+                      className="clip-input h-12 w-full rounded-xl bg-transparent px-4 pr-10 text-base text-fg outline-none placeholder:text-subtle"
                     />
                     {draft ? (
                       <button
@@ -983,7 +973,7 @@ export function Clipkeep() {
           </section>
 
           {status === "loading" ? (
-            <div className="reveal result-card mt-8">
+            <div className="reveal result-card result-enter mt-8" aria-busy="true" aria-live="polite">
               <div className="skeleton-shimmer aspect-[9/16] max-h-[420px] w-full rounded-xl sm:aspect-video" />
               <div className="mt-4 space-y-2 px-1 pb-2">
                 <div className="skeleton-shimmer h-4 w-2/3 rounded-md" />
@@ -999,7 +989,7 @@ export function Clipkeep() {
           ) : null}
 
           {status === "ready" && media && selected ? (
-            <article className="reveal result-card mt-8">
+            <article className="reveal result-card result-enter mt-8">
               <div className="overflow-hidden rounded-xl bg-bg">
                 {selected.kind === "video" ? (
                   <video
@@ -1142,7 +1132,7 @@ export function Clipkeep() {
                   </div>
                 ) : null}
 
-                <div className="mt-5 flex flex-col gap-2 sm:flex-row">
+                <div className="save-row mt-5 flex flex-col gap-2 sm:flex-row">
                   <a
                     href={ready?.url}
                     download={ready?.file.name || downloadName}
@@ -1199,6 +1189,11 @@ export function Clipkeep() {
                     <p className="download-progress-label">{progressLabel(progress)}</p>
                   </div>
                 ) : null}
+                {saveNote && ready ? (
+                  <p className="save-note mt-3 text-sm leading-relaxed" role="status">
+                    {saveNote}
+                  </p>
+                ) : null}
                 <p className="mt-3 text-xs leading-relaxed text-subtle">
                   {preparing && !ready
                     ? "Getting the file ready so the first save goes through."
@@ -1230,7 +1225,7 @@ export function Clipkeep() {
             />
           ) : null}
         </main>
-        <footer className="mt-14 text-xs leading-relaxed text-subtle">For personal copies of public posts. Respect creators.</footer>
+        <footer className="app-footer mt-14 text-xs leading-relaxed text-subtle">For personal copies of public posts. Respect creators.</footer>
       </div>
       </div>
     </>
@@ -1313,9 +1308,9 @@ function CapabilityOrbit() {
       exitTimer = window.setTimeout(() => {
         setIndex((value) => (value + 1) % CAPABILITIES.length);
         setPhase("enter");
-        enterTimer = window.setTimeout(() => setPhase("idle"), 520);
-      }, 320);
-    }, 2800);
+        enterTimer = window.setTimeout(() => setPhase("idle"), 420);
+      }, 280);
+    }, 3200);
 
     return () => {
       window.clearInterval(cycle);

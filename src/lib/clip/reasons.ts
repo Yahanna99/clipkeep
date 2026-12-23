@@ -1,6 +1,6 @@
 /**
  * Failure text built only from what the platform or resolver actually returned.
- * No guessed causes such as "may be private or deleted".
+ * Reasons stay exact; wording stays plain. No raw platform codes, and no guesses.
  */
 
 export type TikTokPageStatus = {
@@ -11,6 +11,10 @@ export type TikTokPageStatus = {
 
 function asRecord(value: unknown): Record<string, unknown> | null {
   return value && typeof value === "object" ? (value as Record<string, unknown>) : null;
+}
+
+function plainResolverText(value: string): string {
+  return value.replace(/\s+/g, " ").trim().replace(/[.]+$/, "");
 }
 
 /** Read TikTok's own video-detail status from the public post page. */
@@ -44,25 +48,30 @@ export function tiktokFailureMessage(
   if (page && page.statusCode && page.statusCode !== 0) {
     const msg = page.statusMsg;
     if (/status_self_see/i.test(msg)) {
-      return "TikTok says this post is only visible to its owner (status_self_see).";
+      return "TikTok says this post is only visible to its owner.";
     }
     if (/item doesn't exist/i.test(msg)) {
-      return "TikTok says this item doesn't exist.";
+      return "TikTok says this post doesn't exist.";
     }
     if (/author_status/i.test(msg)) {
-      return "TikTok returned author_status for this post, so it is not publicly available.";
+      return "TikTok says this post isn't available because of the author's account status.";
     }
     if (page.statusCode === 10216) return "TikTok says this video is private.";
     if (page.statusCode === 10222) return "TikTok says this account is private.";
-    if (page.statusCode === 10241) return "TikTok says this video is deleted.";
-    if (msg) return `TikTok returned status ${page.statusCode} (${msg}).`;
-    return `TikTok returned status ${page.statusCode}.`;
+    if (page.statusCode === 10241) return "TikTok says this video was deleted.";
+    if (msg && !/^\d+$/.test(msg) && !/_/.test(msg)) {
+      return `TikTok says: ${plainResolverText(msg)}.`;
+    }
+    return "TikTok says this post isn't available.";
   }
   const resolver = resolverMsg.trim();
   if (/limit|too many|rate/i.test(resolver)) {
-    return "TikTok's resolver is rate-limiting requests. Wait a minute and try again.";
+    return "TikTok is limiting requests right now. Wait a minute and try again.";
   }
-  if (resolver) return `TikTok's resolver said: ${resolver}`;
+  if (/url parsing is failed/i.test(resolver)) {
+    return "TikTok's download service couldn't read that link.";
+  }
+  if (resolver) return `TikTok's download service said: ${plainResolverText(resolver)}.`;
   return "TikTok did not return media for that post.";
 }
 
@@ -78,22 +87,24 @@ export function xFailureMessage(input: {
   const code = input.apiCode ?? input.httpStatus;
   const message = (input.apiMessage || "").trim();
   if (code === 401 || /^PRIVATE_TWEET$/i.test(message)) {
-    return "X returned PRIVATE_TWEET. This post is private.";
+    return "This X post is private.";
   }
   if (code === 404 || /^NOT_FOUND$/i.test(message)) {
-    return "X returned NOT_FOUND for that post.";
+    return "X couldn't find that post.";
   }
   if (code === 403) {
     return "X blocked the request for that post.";
   }
   if (code === 429) {
-    return "X is rate-limiting requests. Wait a minute and try again.";
+    return "X is limiting requests right now. Wait a minute and try again.";
   }
   if (code === 500 || /^API_FAIL$/i.test(message)) {
-    return "X's resolver returned API_FAIL.";
+    return "X's download service failed to return that post.";
   }
-  if (message) return `X returned ${message}.`;
-  if (input.httpStatus) return `X returned HTTP ${input.httpStatus} for that post.`;
+  if (message && !/^[A-Z0-9_]+$/.test(message)) {
+    return `X said: ${plainResolverText(message)}.`;
+  }
+  if (input.httpStatus) return "X couldn't return that post.";
   return "X did not return that post.";
 }
 

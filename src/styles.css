@@ -44,6 +44,14 @@
   body {
     background: var(--color-bg);
     color: var(--color-fg);
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: 16px;
   }
 
   ::selection {
@@ -73,7 +81,7 @@
   position: absolute;
   inset: 0;
   z-index: 0;
-  opacity: 0.35;
+  opacity: 0.18;
   background-image:
     linear-gradient(color-mix(in oklab, var(--color-accent) 7%, transparent) 1px, transparent 1px),
     linear-gradient(90deg, color-mix(in oklab, var(--color-accent) 7%, transparent) 1px, transparent 1px);
@@ -388,8 +396,7 @@
   box-shadow:
     0 0 0 1px color-mix(in oklab, var(--color-accent) 32%, transparent),
     inset 0 1px 0 0 color-mix(in oklab, white 12%, transparent),
-    0 0 48px -12px color-mix(in oklab, var(--color-accent) 45%, transparent),
-    0 28px 56px -30px rgba(0, 0, 0, 0.7);
+    0 18px 40px -28px rgba(0, 0, 0, 0.7);
 }
 
 .hero-orbit-card::before {
@@ -442,36 +449,32 @@
 }
 
 .hero-orbit-line.is-enter {
-  animation: hero-orbit-enter 560ms var(--ease-spring) both;
+  animation: hero-orbit-enter 420ms var(--ease-out) both;
 }
 
 .hero-orbit-line.is-exit {
-  animation: hero-orbit-exit 300ms var(--ease-out) both;
+  animation: hero-orbit-exit 280ms var(--ease-out) both;
 }
 
 @keyframes hero-orbit-enter {
   0% {
     opacity: 0;
-    transform: translateY(22px) scale(0.96);
-  }
-  62% {
-    opacity: 1;
-    transform: translateY(-5px) scale(1.03);
+    transform: translateY(10px);
   }
   100% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
 }
 
 @keyframes hero-orbit-exit {
   0% {
     opacity: 1;
-    transform: translateY(0) scale(1);
+    transform: translateY(0);
   }
   100% {
     opacity: 0;
-    transform: translateY(-16px) scale(0.97);
+    transform: translateY(-8px);
   }
 }
 
@@ -479,8 +482,8 @@
 
 .composer {
   position: relative;
-  border-radius: 1.15rem;
-  padding: 0.5rem;
+  border-radius: 1.2rem;
+  padding: 0.55rem;
   background:
     linear-gradient(
       160deg,
@@ -555,6 +558,19 @@
   opacity: 0.42;
 }
 
+.btn-accent:focus-visible,
+.btn-ghost:focus-visible,
+.save-btn:focus-visible,
+.segment:focus-visible,
+.clip-input:focus-visible {
+  outline: 2px solid color-mix(in oklab, var(--color-accent-bright) 80%, white);
+  outline-offset: 2px;
+}
+
+.btn-ghost:hover {
+  background: color-mix(in oklab, var(--color-accent) 14%, var(--color-surface-2));
+}
+
 .segment {
   height: 2.5rem;
   border-radius: 999px;
@@ -607,8 +623,8 @@
 
 .result-card {
   overflow: visible;
-  border-radius: 1.25rem;
-  padding: 0.75rem;
+  border-radius: 1.35rem;
+  padding: 0.85rem;
   background:
     linear-gradient(
       165deg,
@@ -1222,7 +1238,93 @@
   }
 }
 
+/* ——— Mobile-first polish ——— */
+
+.app-frame {
+  padding-top: max(1.25rem, env(safe-area-inset-top));
+  padding-bottom: max(2.5rem, calc(1.5rem + env(safe-area-inset-bottom)));
+  padding-left: max(1rem, env(safe-area-inset-left));
+  padding-right: max(1rem, env(safe-area-inset-right));
+}
+
+.app-footer {
+  padding-bottom: env(safe-area-inset-bottom);
+}
+
+.clip-input {
+  font-size: 16px;
+  min-height: 48px;
+  background: color-mix(in oklab, var(--color-bg) 55%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 16%, transparent);
+}
+
+.composer:focus-within .clip-input {
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent-bright) 40%, transparent);
+}
+
+.btn-accent,
+.btn-ghost,
+.save-btn,
+.segment {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+.result-enter {
+  animation: result-enter 420ms var(--ease-out) both;
+}
+
+@keyframes result-enter {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.save-note {
+  color: #b7f7d4;
+}
+
+[data-sonner-toaster][data-y-position="top"] {
+  top: max(12px, env(safe-area-inset-top)) !important;
+}
+
+[data-sonner-toaster][data-x-position="right"] {
+  right: max(12px, env(safe-area-inset-right)) !important;
+}
+
+@media (max-width: 639px) {
+  .brand-title-text {
+    font-size: 44px;
+  }
+
+  .composer .flex.gap-2 {
+    width: 100%;
+  }
+
+  .composer .btn-accent,
+  .composer .btn-ghost {
+    flex: 1 1 0;
+  }
+
+  .save-row > * {
+    width: 100%;
+  }
+
+  .hero-orbit-card {
+    min-height: 4.25rem;
+    padding: 1rem 1.1rem;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .result-enter {
+    animation: none !important;
+  }
   .hero-orb,
   .hero-orbit-card::before,
   .hero-orbit-line.is-enter,
@@ -1257,7 +1359,8 @@
   .tile-in,
   .composer-wiggle,
   .download-progress-fill,
-  .bounce-dots > span {
+  .bounce-dots > span,
+  .result-enter {
     animation: none !important;
     transition: none !important;
   }

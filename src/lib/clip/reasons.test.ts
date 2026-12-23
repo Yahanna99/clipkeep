@@ -35,13 +35,13 @@ describe("tiktokPageStatus", () => {
 });
 
 describe("tiktokFailureMessage", () => {
-  it("uses TikTok's self-see status instead of a generic public-post guess", () => {
+  it("uses TikTok's self-see status in plain language", () => {
     assert.equal(
       tiktokFailureMessage(
         { statusCode: 10204, statusMsg: "status_self_see", privateItem: null },
         "Url parsing is failed! Please check url.",
       ),
-      "TikTok says this post is only visible to its owner (status_self_see).",
+      "TikTok says this post is only visible to its owner.",
     );
   });
 
@@ -51,30 +51,30 @@ describe("tiktokFailureMessage", () => {
         { statusCode: 10204, statusMsg: "item doesn't exist", privateItem: null },
         "Url parsing is failed! Please check url.",
       ),
-      "TikTok says this item doesn't exist.",
+      "TikTok says this post doesn't exist.",
     );
   });
 
-  it("falls back to the resolver message when the page has no status", () => {
+  it("falls back to a plain resolver reason when the page has no status", () => {
     assert.equal(
       tiktokFailureMessage(null, "Url parsing is failed! Please check url."),
-      "TikTok's resolver said: Url parsing is failed! Please check url.",
+      "TikTok's download service couldn't read that link.",
     );
   });
 });
 
 describe("xFailureMessage", () => {
-  it("reports PRIVATE_TWEET for a private post", () => {
+  it("reports a private post without the raw API code", () => {
     assert.equal(
       xFailureMessage({ httpStatus: 401, apiCode: 401, apiMessage: "PRIVATE_TWEET" }),
-      "X returned PRIVATE_TWEET. This post is private.",
+      "This X post is private.",
     );
   });
 
-  it("reports NOT_FOUND without guessing deleted or private", () => {
+  it("reports a missing post without guessing deleted or private", () => {
     assert.equal(
       xFailureMessage({ httpStatus: 404, apiCode: 404, apiMessage: "NOT_FOUND" }),
-      "X returned NOT_FOUND for that post.",
+      "X couldn't find that post.",
     );
   });
 
