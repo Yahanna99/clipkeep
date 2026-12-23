@@ -6,7 +6,7 @@
 export function BrandTitle() {
   return (
     <span className="brand-title">
-      <span className="brand-title-text">Clipkeep</span>
+      <span className="brand-title-text">clipkeep</span>
     </span>
   );
 }

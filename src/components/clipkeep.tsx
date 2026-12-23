@@ -835,10 +835,10 @@ export function Clipkeep() {
   return (
     <>
       <Toaster
-        theme="light"
-        position="top-right"
+        theme="dark"
+        position="top-center"
         gap={10}
-        offset={16}
+        offset={18}
         duration={3400}
         className="clip-toaster"
         icons={{
@@ -856,30 +856,33 @@ export function Clipkeep() {
           },
         }}
       />
-      <div className="app-shell redesign-shell">
-      <div className="app-frame relative mx-auto flex min-h-dvh w-full max-w-3xl flex-col px-4 pb-16 pt-4 sm:px-6">
-        <header className="topbar reveal">
-          <h1 className="brand-lockup">
-            <Mark className="size-10" />
-            <BrandTitle />
-          </h1>
-          <p className="topbar-meta">TikTok · X</p>
-        </header>
+      <div className="app-shell">
+      <div aria-hidden="true" className="hero-orb hero-orb-a" />
+      <div aria-hidden="true" className="hero-orb hero-orb-b" />
+      <div className="relative mx-auto flex min-h-dvh w-full max-w-2xl flex-col px-4 pb-16 pt-6 sm:px-6">
         <main className="flex flex-1 flex-col">
-          <section className="hero-block">
-            <p className="eyebrow reveal">Public posts only</p>
-            <h2 className="hero-title reveal reveal-delay-1">Save the clip.</h2>
+          <section className="mt-8 sm:mt-12">
+            <div className="reveal flex items-center justify-between gap-3">
+              <p className="text-xs font-semibold uppercase tracking-[0.22em] text-accent">
+                TikTok · X
+              </p>
+              <p className="chip hidden items-center sm:inline-flex">Photos · videos · no watermark</p>
+            </div>
+            <h1 className="brand-lockup reveal reveal-delay-1 mt-4">
+              <Mark className="size-12 sm:size-14" />
+              <BrandTitle />
+            </h1>
             <div className="reveal reveal-delay-2">
               <CapabilityOrbit />
             </div>
             <p className="sr-only">
               Clipkeep keeps TikToks watermark-free, grabs videos and photos from X, saves TikTok Live Photos, pulls every photo in a post, and downloads original quality.
             </p>
-            <p className="hero-copy reveal reveal-delay-3">
+            <p className="reveal reveal-delay-3 mt-5 max-w-md text-base leading-relaxed text-muted">
               Paste a public post. Save the video, one photo, every still — or everything at once. Original quality, watermark-free.
             </p>
             <form
-              className="reveal reveal-delay-4 mt-6"
+              className="reveal reveal-delay-4 mt-8"
               onSubmit={(event) => {
                 event.preventDefault();
                 void fetchPost(inputRef.current?.value || draft, true);
@@ -902,7 +905,7 @@ export function Clipkeep() {
                       enterKeyHint="go"
                       autoComplete="off"
                       onChange={(event) => onInput(event.currentTarget.value)}
-                      className="clip-input h-12 w-full rounded-xl bg-transparent px-4 pr-10 text-base text-fg outline-none placeholder:text-subtle"
+                      className="h-12 w-full rounded-xl bg-transparent px-4 pr-10 text-base text-fg outline-none placeholder:text-subtle"
                     />
                     {draft ? (
                       <button
@@ -970,7 +973,7 @@ export function Clipkeep() {
           </section>
 
           {status === "loading" ? (
-            <div className="reveal result-card result-enter mt-8" aria-busy="true" aria-live="polite">
+            <div className="reveal result-card mt-8">
               <div className="skeleton-shimmer aspect-[9/16] max-h-[420px] w-full rounded-xl sm:aspect-video" />
               <div className="mt-4 space-y-2 px-1 pb-2">
                 <div className="skeleton-shimmer h-4 w-2/3 rounded-md" />
@@ -980,14 +983,14 @@ export function Clipkeep() {
           ) : null}
 
           {status === "error" && error ? (
-            <p role="alert" className="reveal glass-panel error-panel mt-6 px-4 py-3 text-sm leading-relaxed">
+            <p role="alert" className="reveal glass-panel mt-6 px-4 py-3 text-sm leading-relaxed text-danger">
               {error}
             </p>
           ) : null}
 
           {status === "ready" && media && selected ? (
-            <article className="reveal result-card result-stage result-enter mt-8">
-              <div className="preview-frame overflow-hidden">
+            <article className="reveal result-card mt-8">
+              <div className="overflow-hidden rounded-xl bg-bg">
                 {selected.kind === "video" ? (
                   <video
                     key={selected.id}
@@ -1129,7 +1132,7 @@ export function Clipkeep() {
                   </div>
                 ) : null}
 
-                <div className="save-row save-dock mt-5 flex flex-col gap-2 sm:flex-row">
+                <div className="mt-5 flex flex-col gap-2 sm:flex-row">
                   <a
                     href={ready?.url}
                     download={ready?.file.name || downloadName}
@@ -1187,7 +1190,7 @@ export function Clipkeep() {
                   </div>
                 ) : null}
                 {saveNote && ready ? (
-                  <p className="save-note mt-3 text-sm leading-relaxed" role="status">
+                  <p className="mt-3 text-sm leading-relaxed text-muted" role="status">
                     {saveNote}
                   </p>
                 ) : null}
@@ -1222,7 +1225,7 @@ export function Clipkeep() {
             />
           ) : null}
         </main>
-        <footer className="app-footer mt-14 text-xs leading-relaxed text-subtle">For personal copies of public posts. Respect creators.</footer>
+        <footer className="mt-14 text-xs leading-relaxed text-subtle">For personal copies of public posts. Respect creators.</footer>
       </div>
       </div>
     </>
@@ -1305,9 +1308,9 @@ function CapabilityOrbit() {
       exitTimer = window.setTimeout(() => {
         setIndex((value) => (value + 1) % CAPABILITIES.length);
         setPhase("enter");
-        enterTimer = window.setTimeout(() => setPhase("idle"), 420);
-      }, 280);
-    }, 3200);
+        enterTimer = window.setTimeout(() => setPhase("idle"), 520);
+      }, 320);
+    }, 2800);
 
     return () => {
       window.clearInterval(cycle);
@@ -1343,9 +1346,9 @@ function HowTo() {
     },
   ];
   return (
-    <section className="howto-block mt-10">
-      <h2 className="section-label">How to copy a link</h2>
-      <ul className="howto-grid mt-3 grid gap-3">
+    <section className="mt-10">
+      <h2 className="text-sm font-semibold text-muted">How to copy a link</h2>
+      <ul className="mt-3 grid gap-3">
         {steps.map((step, index) => (
           <li
             key={step.platform}

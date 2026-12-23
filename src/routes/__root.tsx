@@ -9,17 +9,14 @@ export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
-      {
-        name: "viewport",
-        content: "width=device-width, initial-scale=1, viewport-fit=cover",
-      },
+      { name: "viewport", content: "width=device-width, initial-scale=1" },
       { title: APP_NAME },
       {
         name: "description",
         content:
           "Save public photos and videos from TikTok and X. TikTok without the watermark.",
       },
-      { name: "theme-color", content: "#f4f0e6" },
+      { name: "theme-color", content: "#02060f" },
     ],
     links: [
       { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
@@ -33,7 +30,7 @@ export const Route = createRootRoute({
       <head>
         <HeadContent />
       </head>
-      <body className="bg-bg text-fg redesign">
+      <body className="bg-bg text-fg">
         <PreviewHostBridge />
         <AuthProvider>
           <Outlet />
