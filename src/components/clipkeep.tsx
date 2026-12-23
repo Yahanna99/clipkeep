@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ClipboardPaste, Download, ExternalLink, X } from "lucide-react";
 import { toast, Toaster } from "sonner";
 import { extractPostUrl, isConcretePost, isInstagramLink, isRedditHost, platformOf, slug } from "@/lib/clip/links";
+import { incompleteLinkMessage } from "@/lib/clip/reasons";
 import { stampMp4Times } from "@/lib/clip/mp4";
 import { mapStaggered } from "@/lib/clip/pool";
 import {
@@ -43,6 +44,13 @@ type ReadyFile = { file: File; files: File[]; url: string };
 function platformName(platform: Platform): string {
   if (platform === "tiktok") return "TikTok";
   return "X";
+}
+
+function ensureHttpHost(raw: string): string {
+  const value = raw.trim();
+  if (!value) return value;
+  if (/^https?:\/\//i.test(value)) return value;
+  return `https://${value}`;
 }
 
 function imagesOf(media: ClipMedia): Variant[] {
@@ -122,11 +130,11 @@ function writeHistory(items: HistoryItem[]) {
 
 function errorText(error: unknown): string {
   const message = error instanceof Error ? error.message : "Couldn’t read that link.";
-  return message.replace(/^.*?Error:\s*/, "");
+  return message.replace(/^(?:ClipError|Error):\s*/, "");
 }
 
 function retryable(message: string): boolean {
-  return !/isn’t TikTok|full https|too long|Paste a|private|cut off|won’t save|doesn’t save|doesn’t have|rate-limiting|age-restricted/i.test(
+  return !/isn’t TikTok|full https|too long|Paste a|Paste the|private|cut off|won’t save|doesn’t save|doesn’t have|doesn’t exist|does not exist|limiting requests|age-restricted|only visible|not a video|not a TikTok|download service|isn't available|isn’t available|couldn't find|couldn’t find|couldn't read|couldn’t read|author's account|author’s account|blocked the request|not a TikTok or X post/i.test(
     message,
   );
 }
@@ -472,6 +480,7 @@ export function Clipkeep() {
   const [progress, setProgress] = useState<ProgressSnapshot | null>(null);
   const [attempt, setAttempt] = useState(0);
   const [saveFault, setSaveFault] = useState<string | null>(null);
+  const [saveNote, setSaveNote] = useState<string | null>(null);
   const [saveBounce, setSaveBounce] = useState(false);
   const [justSavedId, setJustSavedId] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -566,14 +575,15 @@ export function Clipkeep() {
     if (!url || !isConcretePost(url)) {
       let host = "";
       try {
-        host = new URL(input.trim()).hostname;
+        host = new URL(ensureHttpHost(input)).hostname;
       } catch {
         host = "";
       }
+      const platform = url ? platformOf(url) : platformOf(input);
       setError(
         host && isRedditHost(host)
           ? "Clipkeep doesn’t save Reddit posts. Paste a TikTok or X link."
-          : "Paste a TikTok or X link.",
+          : incompleteLinkMessage(platform, host),
       );
       setStatus("error");
       return;
@@ -641,6 +651,7 @@ export function Clipkeep() {
     let cancelledRun = false;
     setPreparing(true);
     setSaveFault(null);
+    setSaveNote(null);
     setProgress(null);
     clearReady();
     // Aggregate byte progress across this run's files (up to 2 at once).
@@ -764,34 +775,22 @@ export function Clipkeep() {
       void navigator
         .share({ files: shareFiles })
         .then(() => {
-          toast.success(
+          setSaveNote(
             shareFiles.length > 1
               ? allImages
-                ? `${shareFiles.length} photos ready`
-                : `${shareFiles.length} files ready`
-              : "Ready to save",
-            {
-              description:
-                shareFiles.length > 1
-                  ? allImages
-                    ? "Tap Save Images to add them to Photos."
-                    : "Tap Save Images or Save Video in the share sheet to add them to Photos."
-                  : "Tap Save Video or Save Image in the share sheet.",
-            },
+                ? "Photos are ready. Tap Save Images in the share sheet."
+                : "Files are ready. Tap Save Images or Save Video in the share sheet."
+              : "Ready to save. Tap Save Video or Save Image in the share sheet.",
           );
         })
         .catch((caught: unknown) => {
           if (cancelled(caught)) return;
           if (href) window.location.assign(href);
-          toast.success(saveCount > 1 ? `${saveCount} files saved` : "Saved", {
-            description: "Your download should start in a moment.",
-          });
+          setSaveNote("Saved. Your download should start in a moment.");
         });
       return;
     }
-    toast.success(saveCount > 1 ? `${saveCount} files saved` : "Saved", {
-      description: "Your download should start in a moment.",
-    });
+    setSaveNote("Saved. Your download should start in a moment.");
   }
 
   async function pasteLink() {
@@ -1189,6 +1188,11 @@ export function Clipkeep() {
                     </div>
                     <p className="download-progress-label">{progressLabel(progress)}</p>
                   </div>
+                ) : null}
+                {saveNote && ready ? (
+                  <p className="mt-3 text-sm leading-relaxed text-muted" role="status">
+                    {saveNote}
+                  </p>
                 ) : null}
                 <p className="mt-3 text-xs leading-relaxed text-subtle">
                   {preparing && !ready

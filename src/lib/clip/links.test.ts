@@ -121,6 +121,7 @@ describe("xShortTarget", () => {
 describe("isConcretePost", () => {
   it("accepts TikTok videos and X posts", () => {
     assert.equal(isConcretePost(TIKTOK_VIDEO), true);
+    assert.equal(isConcretePost("https://www.tiktok.com/@tiktok/video/1"), true);
     assert.equal(isConcretePost(X_POST), true);
     assert.equal(isConcretePost("https://x.com/someuser/status/1234567890123/video/1"), true);
     assert.equal(isConcretePost("https://t.co/6HeC0h7d4u"), true);
@@ -128,7 +129,8 @@ describe("isConcretePost", () => {
     assert.equal(isConcretePost("https://pic.twitter.com/6HeC0h7d4u"), true);
   });
 
-  it("rejects an X profile or an empty short link", () => {
+  it("rejects an X profile, a TikTok profile, or an empty short link", () => {
+    assert.equal(isConcretePost("https://www.tiktok.com/@tiktok"), false);
     assert.equal(isConcretePost("https://x.com/someuser"), false);
     assert.equal(isConcretePost("https://pic.x.com/"), false);
     assert.equal(isConcretePost("https://t.co/"), false);

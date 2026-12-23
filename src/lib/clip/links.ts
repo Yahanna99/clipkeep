@@ -140,7 +140,7 @@ function tiktokConcrete(raw: string): boolean {
   try {
     const url = new URL(ensureHttp(raw));
     const path = url.pathname;
-    if (/\/(?:video|photo|v)\/\d{5,}/i.test(path)) return true;
+    if (/\/(?:video|photo|v)\/\d+/i.test(path)) return true;
     if (/^\/@[^/]+\/story(?:\/\d{5,})?\/?$/i.test(path)) return true;
     const share = path.match(/^\/t\/([A-Za-z0-9]+)/i);
     if (share && share[1].length >= 5) return true;
