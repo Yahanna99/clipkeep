@@ -1,4 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
+import NumberFlow, { NumberFlowGroup } from "@number-flow/react";
 import { Check, ClipboardPaste, Download, ExternalLink, Play, X } from "lucide-react";
 import { toast, Toaster } from "sonner";
 import { extractPostUrl, isConcretePost, isInstagramLink, isRedditHost, platformOf, slug } from "@/lib/clip/links";
@@ -457,6 +459,43 @@ function PlatformIcon({ platform, className = "size-4" }: { platform: Platform; 
   );
 }
 
+const MB_BYTES = 1024 * 1024;
+const MB_FORMAT = { minimumFractionDigits: 1, maximumFractionDigits: 1 } as const;
+
+/**
+ * Download-progress label with rolling digits (NumberFlow). The numbers and
+ * wording match progressLabel() exactly — "64% · 12.3 of 15.3 MB", or
+ * "12.3 MB downloaded" when the total is unknown — only the rendering
+ * animates. The plain string stays as the screen-reader text.
+ */
+function ProgressNumbers({ snapshot }: { snapshot: ProgressSnapshot }) {
+  return (
+    <NumberFlowGroup>
+      <span aria-hidden="true">
+        {snapshot.percent != null && snapshot.total != null ? (
+          <>
+            <NumberFlow
+              value={Math.floor(snapshot.percent) / 100}
+              format={{ style: "percent", maximumFractionDigits: 0 }}
+              respectMotionPreference
+            />
+            {" · "}
+            <NumberFlow value={snapshot.loaded / MB_BYTES} format={MB_FORMAT} respectMotionPreference />
+            {" of "}
+            <NumberFlow value={snapshot.total / MB_BYTES} format={MB_FORMAT} suffix=" MB" respectMotionPreference />
+          </>
+        ) : (
+          <>
+            <NumberFlow value={snapshot.loaded / MB_BYTES} format={MB_FORMAT} suffix=" MB" respectMotionPreference />
+            {" downloaded"}
+          </>
+        )}
+      </span>
+      <span className="sr-only">{progressLabel(snapshot)}</span>
+    </NumberFlowGroup>
+  );
+}
+
 export function Clipkeep() {
   const [draft, setDraft] = useState("");
   const [status, setStatus] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -824,6 +863,7 @@ export function Clipkeep() {
   }
 
   return (
+    <MotionConfig reducedMotion="user">
     <>
       <Toaster
         theme="dark"
@@ -997,7 +1037,18 @@ export function Clipkeep() {
           ) : null}
 
           {status === "ready" && media && selected ? (
-            <article className="reveal result-card mt-8">
+            <motion.article
+              layout
+              initial={{ opacity: 0, y: 28, scale: 0.97 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              transition={{
+                type: "spring",
+                bounce: 0.45,
+                duration: 0.85,
+                layout: { type: "spring", bounce: 0.22, duration: 0.55 },
+              }}
+              className="result-card mt-8"
+            >
               <div className="result-head">
                 <div className="result-thumb" aria-hidden="true">
                   {media.thumbnail || selected.kind === "image" ? (
@@ -1170,7 +1221,9 @@ export function Clipkeep() {
                         style={progress.percent != null ? { width: `${progress.percent}%` } : undefined}
                       />
                     </div>
-                    <p className="download-progress-label">{progressLabel(progress)}</p>
+                    <p className="download-progress-label">
+                      <ProgressNumbers snapshot={progress} />
+                    </p>
                   </div>
                 ) : null}
                 <div className={`${preparing && !ready && progress ? "mt-3" : "mt-5"} flex flex-col gap-2 sm:flex-row`}>
@@ -1227,7 +1280,7 @@ export function Clipkeep() {
                         : "On iPhone, Save opens the share sheet — tap Save Video or Save Image. If Photos doesn’t offer it, the file still downloads."}
                 </p>
               </div>
-            </article>
+            </motion.article>
           ) : null}
 
           {status === "idle" ? <HowTo /> : null}
@@ -1252,6 +1305,7 @@ export function Clipkeep() {
       </div>
       </div>
     </>
+    </MotionConfig>
   );
 }
 
@@ -1363,8 +1417,21 @@ function HistoryRow({
         </button>
       </div>
       <ul className="recent-list mt-3">
+        <AnimatePresence initial={false} mode="popLayout">
         {items.map((item) => (
-          <li key={item.id} className="recent-row" data-just-saved={item.id === justSavedId ? "true" : "false"}>
+          <motion.li
+            key={item.id}
+            layout
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, scale: 0.97, transition: { duration: 0.18 } }}
+            transition={{
+              layout: { type: "spring", bounce: 0.2, duration: 0.5 },
+              opacity: { duration: 0.25 },
+            }}
+            className="recent-row"
+            data-just-saved={item.id === justSavedId ? "true" : "false"}
+          >
             <button type="button" onClick={() => onPick(item.sourceUrl)} className="recent-row-main">
               <span className="recent-row-thumb" aria-hidden="true">
                 {item.thumbnail ? (
@@ -1389,8 +1456,9 @@ function HistoryRow({
             >
               <X className="size-3.5" />
             </button>
-          </li>
+          </motion.li>
         ))}
+        </AnimatePresence>
       </ul>
     </section>
   );
